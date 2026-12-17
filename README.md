@@ -5,10 +5,9 @@ Lyoka is a Rust 3D engine for Windows and macOS, designed for distribution as a
 
 ## Current API
 
-The workspace provides a headless scene, runtime entity handles and a Veka
-plugin that displays scene information. The CLI and standalone MCP server
-share a GPU renderer, simulation and asset loader. See the [roadmap](ROADMAP.md)
-for supported features and limits. Veka still shows node information only.
+The runtime plugin, CLI and standalone MCP server share one renderer.
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.1.1 active
+to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
 
@@ -113,7 +112,7 @@ and keeps their subtrees intact. Cycles and foreign handles are rejected.
 ## Veka scenes
 
 See the [Showroom example](examples/Showroom/Sources/App.vk). The plugin
-uses the Veka 1.2 ABI. A single `lyoka.Scene` block takes no arguments.
+uses the Veka 1.2 ABI. A `lyoka.Scene` block accepts an optional `preview: true` flag.
 Declare each node directly inside it, with a unique, nonempty name as
 the first positional argument. Use `parent: "Rig"` to reference another
 node in the same scene, including one declared later. **Do not nest nodes
@@ -143,9 +142,13 @@ The Rust API uses radians. The initial local transform is the identity.
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
-Each Veka plugin evaluation builds a temporary scene and displays the nodes' world
-positions. Only transforms and parent links affect the ECS so far. The
-other properties are validated without loading assets or generating pixels.
+The plugin renders evaluated declarations on a background worker into a
+576 × 324 RGBA image. Veka copies the pixels into the project preview.
+Use `lyoka.Scene(preview: true)` to orbit the origin, adjust zoom, step time,
+inspect a node's parent and world position, or reload assets. These controls
+also appear in exported apps if the flag remains enabled. They never write the
+source. Set `LYOKA_ASSET_ROOT` before launching the editor for scenes with
+external files. Otherwise the working directory is used.
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,
 validation and MCP component descriptions.
 
@@ -245,7 +248,8 @@ cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/vek
 
 The last command stages the example and the native plugin in
 `target/veka-test/Showroom`, loads the library with Veka and checks the
-camera's world position in a headless UI frame. Set `VEKA_LIBRARY` to an
+camera's world position in a headless UI frame. Set `LYOKA_TEST_GPU=1`
+to verify Veka's image draw command and simulate clicks on the controls. Set `VEKA_LIBRARY` to an
 isolated test directory to keep the test separate from your Veka library.
 
 Use English for code, documentation and GitHub contributions. Name branches

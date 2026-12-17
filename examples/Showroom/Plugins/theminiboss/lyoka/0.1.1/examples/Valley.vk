@@ -1,0 +1,11 @@
+view Valley {
+    lyoka.Scene {
+        lyoka.Camera("Lookout", position: [0, 3.8, 8], rotation: [-17, 0, 0], fieldOfView: 42)
+        lyoka.Environment("Sky", sky: "#B3D7FA", fog: 0.027, exposure: 1.1, bloom: 0.35, vignette: 0.25)
+        lyoka.DirectionalLight("Sun", rotation: [-36, -52, 0], intensity: 62000, shadows: true)
+        lyoka.Landscape("Hills", size: [23, 23], height: 1.6, resolution: 104, vegetation: 460, color: "#98AB62")
+        lyoka.Sphere("Ball", position: [1.4, 3, 0], color: "#FF6848")
+        lyoka.RigidBody("Gravity", parent: "Ball", dynamic: true, restitution: 0.4)
+        lyoka.Particles("Sparks", position: [-1.4, 1, 0], color: "#FFBC47", radius: 0.032, speed: 5, lifetime: 1.1, count: 100)
+    }
+}

@@ -1,0 +1,14 @@
+{
+    id: "theminiboss/lyoka",
+    name: "Lyoka",
+    author: "TheMiniBoss",
+    description: "3D scene views, inline preview controls and a standalone Lyoka MCP server.",
+    version: "0.1.1",
+    abi: "1.2",
+    kind: "runtime",
+    prefix: "lyoka",
+    binaries: {
+        windows: "bin/veka_plugin_lyoka.dll",
+    },
+    provides: ["views"],
+}

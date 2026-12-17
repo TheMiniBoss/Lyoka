@@ -38,7 +38,7 @@ fn describe(name: &str) -> Result<Json, String> {
     let name = name.strip_prefix("lyoka.").unwrap_or(name);
     if name == "Scene" {
         return Ok(
-            json!({"name":"lyoka.Scene","arguments":[],"children":"Direct Lyoka nodes only. Use parent for hierarchy."}),
+            json!({"name":"lyoka.Scene","arguments":[{"name":"preview","type":"Boolean","required":false}],"children":"Direct Lyoka nodes only. Use parent for hierarchy."}),
         );
     }
     let component = COMPONENTS

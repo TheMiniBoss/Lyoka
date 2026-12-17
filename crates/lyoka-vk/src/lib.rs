@@ -1,6 +1,15 @@
 //! Shared Lyoka declaration schema and scene builder.
 
 pub mod catalog;
+
+/// Preview controls are opt-in and do not change exported scene geometry.
+pub fn preview_enabled(args: &[(Option<String>, Value)]) -> Result<bool, String> {
+    match args {
+        [] => Ok(false),
+        [(Some(label), Value::Bool(enabled))] if label == "preview" => Ok(*enabled),
+        _ => Err("lyoka.Scene accepts only an optional boolean preview argument".into()),
+    }
+}
 #[cfg(test)]
 mod tests;
 

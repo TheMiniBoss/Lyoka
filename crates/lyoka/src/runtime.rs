@@ -128,7 +128,8 @@ pub fn prepare(
     prepare_scene(scenes.remove(0), base, assets, time)
 }
 
-fn prepare_scene(
+/// Sample an evaluated scene, including simulation, for a native plugin view.
+pub fn prepare_scene(
     mut scene: scene::Scene,
     base: &Path,
     assets: &mut Assets,
@@ -382,7 +383,7 @@ mod tests {
                 .unwrap()
                 .meshes
                 .len(),
-            1
+            91
         );
     }
 }

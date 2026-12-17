@@ -23,15 +23,34 @@ show a different digest because it hashes the extracted files.
 2. Verify the author and plugin ID `theminiboss/lyoka`. Installing the same
    version replaces the installed copy. Keep your own scenes outside it.
 3. Activate Lyoka for the project and restart the editor. For manual project
-   configuration, add `{ id: "theminiboss/lyoka", version: "^0.1" }` to the
+   configuration, add `{ id: "theminiboss/lyoka", version: "^0.1.1" }` to the
    `plugins` list in the .veka manifest.
 4. Open the bundled Showroom project or copy its view into your project.
-   The plugin displays node names and world positions. The Main camera
-   should appear at [2, 1, 5]. GPU presentation inside Veka is pending.
+   Select the App view and enable interaction in the preview. The initial
+   selection is Camera Main at [2, 1, 5]. If your project has a local
+   0.1.0 copy, activate 0.1.1 and restart the editor.
+
+## Inline 3D preview
+
+Use `lyoka.Scene(preview: true)` to show orbit, zoom, time, reload and
+selection controls above the image. Orbit rotates around the world Y axis.
+Previous and Next cycle through declarations and show the parent and world
+position. Reset restores the authored camera and time zero. These actions
+change the preview only. Edit the .vk source to persist scene changes.
+
+Use `lyoka.Scene` to show only the image. The preview flag also applies in
+a running application. Remove it before exporting if you want no controls.
+The preview renders one 576 × 324 frame per request on a background thread,
+then transfers RGBA pixels through the CPU. A GPU with DX12 or Metal is required.
+
+The plugin API does not expose the active file directory. Set the environment
+variable LYOKA_ASSET_ROOT to the directory containing the scene's assets before
+launching Veka Editor. The default is the process working directory. Reload
+assets after editing textures or models. Showroom's App needs no asset files.
 
 ## Find the CLI
 
-The package directory is `Plugins/theminiboss/lyoka/0.1.0` under the library.
+The package directory is `Plugins/theminiboss/lyoka/0.1.1` under the library.
 The default user library is `%LOCALAPPDATA%\Veka\Library` on Windows and
 `~/Library/Application Support/Veka/Library` on macOS. A custom `VEKA_LIBRARY`
 overrides that location. For a project install, use the project directory
@@ -40,7 +59,7 @@ as the library root.
 Windows PowerShell
 
 ```powershell
-$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.1.0'
+$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.1.1'
 & "$pkg/bin/lyoka.exe" --version
 & "$pkg/bin/lyoka.exe" check "$pkg/examples/Primitives.vk"
 & "$pkg/bin/lyoka.exe" render "$pkg/examples/Primitives.vk" preview.png
@@ -49,7 +68,7 @@ $pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.1.0
 macOS Terminal
 
 ```sh
-pkg="$HOME/Library/Application Support/Veka/Library/Plugins/theminiboss/lyoka/0.1.0"
+pkg="$HOME/Library/Application Support/Veka/Library/Plugins/theminiboss/lyoka/0.1.1"
 chmod u+x "$pkg/bin/lyoka"
 "$pkg/bin/lyoka" --version
 "$pkg/bin/lyoka" check "$pkg/examples/Primitives.vk"

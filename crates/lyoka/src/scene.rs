@@ -112,7 +112,23 @@ fn nodes(block: &Closure, expr: &Expr) -> Result<Vec<Node>, String> {
         Stmt::Expr(node) => node.span,
         _ => expr.span,
     };
-    let built = build_indexed(&children).map_err(|(i, e)| format!("{}: {e}", span(i)))?;
+    evaluated(&children, span)
+}
+
+/// Construct a scene from evaluated Veka child views without reparsing source.
+pub fn from_views(children: &[ChildView]) -> Result<Scene, String> {
+    Ok(Scene {
+        view: "Preview".into(),
+        line: 0,
+        nodes: evaluated(children, |_| veka_lang::Span { line: 0, col: 0 })?,
+    })
+}
+
+fn evaluated(
+    children: &[ChildView],
+    span: impl Fn(usize) -> veka_lang::Span,
+) -> Result<Vec<Node>, String> {
+    let built = build_indexed(children).map_err(|(i, e)| format!("{}: {e}", span(i)))?;
     let mut result = Vec::new();
     for (i, (node, entity)) in children.iter().zip(built.entities).enumerate() {
         let local = built
@@ -124,7 +140,7 @@ fn nodes(block: &Closure, expr: &Expr) -> Result<Vec<Node>, String> {
             .global_transform(entity)
             .map_err(|e| e.to_string())?;
         if !world.is_finite() {
-            return Err(format!("{}: non-finite world transform", expr.span));
+            return Err(format!("{}: non-finite world transform", span(i)));
         }
         result.push(Node {
             declaration: node.clone(),
@@ -167,9 +183,11 @@ fn visit_expr(expr: &Expr, view: &str, scenes: &mut Vec<Scene>) -> Result<(), St
                 expr.span
             ));
         }
-        if !args.is_empty() {
-            return Err(format!("{}: lyoka.Scene takes no arguments", expr.span));
-        }
+        let options = args
+            .iter()
+            .map(|arg| Ok((arg.label.clone(), literal(&arg.value)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        lyoka_vk::preview_enabled(&options).map_err(|e| format!("{}: {e}", expr.span))?;
         let entries = match block {
             Some(body) => nodes(body, expr)?,
             None => Vec::new(),

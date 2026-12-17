@@ -38,7 +38,14 @@ fn install_archive(archive: &Path, library: &Path) -> PathBuf {
 fn main() {
     let root = std::env::current_dir().unwrap();
     let sandbox = root.join("target/veka-test");
-    let (project, plugin) = if let Some(archive) = std::env::args_os().nth(1) {
+    let arg = std::env::args_os().nth(1);
+    let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
+    let (project, plugin) = if local {
+        let project = root.join("examples/Showroom");
+        let plugin = project.join("Plugins/theminiboss/lyoka/0.1.1");
+        assert!(plugin.is_dir(), "Install Lyoka 0.1.1 into Showroom first");
+        (project, plugin)
+    } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.
         let library =
             PathBuf::from(std::env::var_os("VEKA_LIBRARY").expect("isolated VEKA_LIBRARY"));
@@ -55,13 +62,15 @@ fn main() {
         let plugin = stage_debug(&root, &project);
         (project, plugin)
     };
-    std::fs::create_dir_all(project.join("Sources")).unwrap();
-    for file in ["Showroom.veka", "Sources/App.vk"] {
-        std::fs::copy(
-            root.join("examples/Showroom").join(file),
-            project.join(file),
-        )
-        .unwrap();
+    if !local {
+        std::fs::create_dir_all(project.join("Sources")).unwrap();
+        for file in ["Showroom.veka", "Sources/App.vk"] {
+            std::fs::copy(
+                root.join("examples/Showroom").join(file),
+                project.join(file),
+            )
+            .unwrap();
+        }
     }
     let path = project.join("Sources/App.vk");
     veka::install_plugin_views();
@@ -81,6 +90,74 @@ fn main() {
     assert!(
         texts
             .iter()
-            .any(|text| text.contains("Camera Main") && text.contains("[2, 1, 5]"))
+            .any(|text| text.contains("Camera Main") && text.contains("[2.0, 1.0, 5.0]"))
     );
+    if std::env::var_os("LYOKA_TEST_GPU").is_some() {
+        let first = preview(&mut surface);
+        click(&mut surface, 0);
+        let rotated = preview(&mut surface);
+        assert!(first != rotated, "Orbit did not change the image");
+        click(&mut surface, 4);
+        assert!(
+            first == preview(&mut surface),
+            "Reset did not restore the camera"
+        );
+        click(&mut surface, 3);
+        assert!(
+            first != preview(&mut surface),
+            "Zoom did not change the image"
+        );
+        click(&mut surface, 4);
+        click(&mut surface, 6);
+        assert!(
+            first != preview(&mut surface),
+            "Time did not change the image"
+        );
+        click(&mut surface, 10);
+        assert!(
+            surface
+                .texts()
+                .iter()
+                .any(|s| s.contains("DirectionalLight Sun"))
+        );
+        println!("Verified RGBA preview, orbit, zoom, reset, time and selection.");
+    }
+}
+
+fn click(surface: &mut Surface, index: usize) {
+    use veka_ui::{InputEvent, PointerButton};
+    let position = surface.rects_of("Button")[index].center();
+    let button = PointerButton::Primary;
+    surface.handle(InputEvent::PointerDown { position, button });
+    surface.handle(InputEvent::PointerUp { position, button });
+    surface.frame();
+}
+
+fn preview(surface: &mut Surface) -> std::sync::Arc<[u8]> {
+    for _ in 0..500 {
+        surface.refresh();
+        for cmd in &surface.frame().commands {
+            if let veka_graphics::DrawCommand::Image { image, .. } = cmd
+                && (image.width, image.height) == (576, 324)
+            {
+                assert_eq!(image.pixels.len(), 576 * 324 * 4);
+                assert!(
+                    image
+                        .pixels
+                        .chunks_exact(4)
+                        .any(|p| p != &image.pixels[..4])
+                );
+                return image.pixels.clone();
+            }
+        }
+        if !surface
+            .texts()
+            .iter()
+            .any(|t| t.contains("Rendering preview"))
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    panic!("No preview image: {:?}", surface.texts());
 }

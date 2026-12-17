@@ -3,6 +3,6 @@
     addons: [
     ],
     plugins: [
-        { id: "theminiboss/lyoka", version: "0.1.0", sha256: "95b8e028b62d96bba730af9b23d41e9768863629d4084d88e005222ba03a45e4" },
+        { id: "theminiboss/lyoka", version: "0.1.1", sha256: "53e80a1464f1695c0608c8e3fbd185fe1e7599cdf0438d5209b0a55668cc65a0" },
     ],
 }

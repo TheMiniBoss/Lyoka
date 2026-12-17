@@ -699,6 +699,7 @@ version = "0.1.0"
 dependencies = [
  "veka-app",
  "veka-ffi",
+ "veka-graphics",
  "veka-project",
  "veka-ui",
 ]

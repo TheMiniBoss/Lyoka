@@ -12,9 +12,12 @@ inspector and timeline. Provide the active document, project-relative
 asset resolution, selection events and edits through the editor's undo
 stack. Release subscriptions and GPU resources when the project closes.
 
-The existing image_rgba API could display a CPU preview inside the project
-view. It requires a readback and upload and cannot meet the GPU sharing
-requirement below.
+Lyoka 0.1.1 uses image_rgba in the project view. The Windows integration
+test checks the pixel buffer and control actions on a headless Veka surface.
+Readback and upload are still required. The preview controls belong to the
+view, so they also appear in exported applications when explicitly enabled.
+The plugin currently uses LYOKA_ASSET_ROOT or the process working directory
+because it cannot query the source file directory from a view call.
 
 Acceptance test: activate Lyoka in a project, open a scene and select a
 model. Changing its position in the inspector should update the preview

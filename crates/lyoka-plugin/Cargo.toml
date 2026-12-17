@@ -9,9 +9,10 @@ name = "veka_plugin_lyoka"
 crate-type = ["cdylib"]
 
 [dependencies]
-lyoka-core.workspace = true
+lyoka = { path = "../lyoka" }
 veka-plugin.workspace = true
 lyoka-vk.workspace = true
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"

@@ -58,7 +58,7 @@ fn cli_walks_views_and_containers() {
     assert!(output.status.success(), "{:?}", output.stderr);
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["sceneCount"], 2);
-    assert_eq!(report["nodeCount"], 5);
+    assert_eq!(report["nodeCount"], 7);
     assert_eq!(
         report["scenes"][0]["nodes"][1]["worldPosition"],
         json!([2.0, 1.0, 5.0])
@@ -70,6 +70,7 @@ fn check_fails_on_invalid_or_unsupported_input() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("Bad.vk");
     for (input, message) in [
+        ("view App { lyoka.Scene(preview: 2) {} }", "boolean preview"),
         ("view App { Text(\"lyoka.Scene\") }", "no lyoka.Scene"),
         (
             "view App { lyoka.Scene { lyoka.Entity(\"A\") { lyoka.Entity(\"B\") } } }",
@@ -125,7 +126,7 @@ fn mcp_lifecycle_catalog_and_inspection() {
             .contains(&json!("lyoka.Landscape"))
     );
     assert!(data(&replies[3]).to_string().contains("fieldOfView"));
-    assert_eq!(data(&replies[4])["nodeCount"], 4);
+    assert_eq!(data(&replies[4])["nodeCount"], 6);
     assert_eq!(data(&replies[5])["scenes"][0]["nodes"][1]["parent"], "Rig");
     assert_eq!(replies[6]["error"]["code"], -32602);
 }
@@ -201,7 +202,10 @@ fn stats_count_mesh_instances_without_a_gpu() {
     assert_eq!(stats["geometry"]["triangles"], 18458);
     assert_eq!(stats["render"]["estimatedDrawCalls"], 3);
     assert_eq!(stats["render"]["samplesPerPixel"], 4);
-    assert_eq!(data(&replies[1])["geometry"]["triangles"], json!(8192));
+    assert_eq!(
+        data(&replies[1])["geometry"]["triangles"],
+        json!(8192 + 90 * 14 + 60 * 12)
+    );
 }
 
 #[test]

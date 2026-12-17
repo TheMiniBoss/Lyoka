@@ -3,7 +3,9 @@
 The first seven steps provide the engine workspace, scene graph, .vk plugin,
 CLI, standalone MCP server, GPU preview and packaging. Windows x64 has been
 tested locally. Run the package workflow on macOS to validate Metal and the
-universal build. Step 8 requires [Veka compositor support](VEKA_REQUIREMENTS.md).
+universal build. Step 8 now includes a CPU-backed inline preview with orbit, zoom,
+time stepping and node inspection. Zero-copy rendering and dedicated panels
+still require [Veka extensions](VEKA_REQUIREMENTS.md).
 The following features work in the offscreen pipeline independently of step 8.
 
 | Step | Available today | Further engine work |
