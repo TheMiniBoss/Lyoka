@@ -1,0 +1,12 @@
+[package]
+name = "lyoka-vk"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lyoka-core.workspace = true
+veka-plugin.workspace = true
+
+[lints]
+workspace = true

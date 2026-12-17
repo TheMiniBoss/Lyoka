@@ -1,0 +1,18 @@
+[package]
+name = "lyoka"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lyoka-assets.workspace = true
+lyoka-vk.workspace = true
+veka-lang.workspace = true
+rapier3d = "0.36.1"
+serde_json = "1"
+tempfile = "3"
+lyoka-core.workspace = true
+lyoka-render.workspace = true
+
+[lints]
+workspace = true

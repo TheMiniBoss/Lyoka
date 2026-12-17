@@ -1,0 +1,73 @@
+name: Package Lyoka
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, macos]
+    runs-on: ${{ matrix.platform }}-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - if: matrix.platform == 'macos'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: ./scripts/package.ps1 -Mode Build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.platform }}
+          path: target/package/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 2
+
+  assemble:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries-windows
+          path: target/package/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries-macos
+          path: target/package/macos
+      - run: ./scripts/package.ps1 -Mode Combine
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lyoka-windows-macos
+          path: target/dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  verify:
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lyoka-windows-macos
+          path: target/dist
+      - run: |
+          $archive = Get-ChildItem -LiteralPath target/dist -Filter '*.vkplugin' -File
+          if ($archive.Count -ne 1) { throw 'Expected one combined archive.' }
+          ./scripts/package.ps1 -Mode Verify -Archive $archive.FullName

@@ -1,0 +1,388 @@
+use crate::scene;
+use lyoka_assets::{Assets, Material};
+use lyoka_core::Vec3;
+use lyoka_render::{Frame, Object, Primitive, Renderer};
+use lyoka_vk::{ChildView, Value};
+use std::path::Path;
+
+pub(crate) fn color(node: &ChildView) -> Vec3 {
+    let Some(hex) = node.arg("color").and_then(Value::as_str) else {
+        return Vec3::ONE;
+    };
+    linear(hex)
+}
+fn linear(hex: &str) -> Vec3 {
+    // The shared declaration validator requires #RRGGBB.
+    let channel = |start: usize| {
+        let v = u8::from_str_radix(&hex[start..start + 2], 16).unwrap() as f32 / 255.;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    Vec3::new(channel(1), channel(3), channel(5))
+}
+fn light_color(node: &ChildView) -> Vec3 {
+    color(node) * lyoka_render::luma::temperature(number(node, "temperature", 6500.))
+}
+
+fn primitive(name: &str) -> Option<Primitive> {
+    match name {
+        "lyoka.Cube" => Some(Primitive::Cube),
+        "lyoka.Plane" => Some(Primitive::Plane),
+        "lyoka.Sphere" => Some(Primitive::Sphere),
+        _ => None,
+    }
+}
+
+/// Summarize geometry before culling and report asset errors for each scene.
+pub fn stats(source: &str, base: &Path, assets: &mut Assets) -> Result<serde_json::Value, String> {
+    let scenes = scene::parse(source)?;
+    let mut components = std::collections::BTreeMap::new();
+    let mut vertices = 0;
+    let mut draws = 0;
+    let mut instances = 0;
+    let mut load_errors = Vec::new();
+    for scene in &scenes {
+        for node in &scene.nodes {
+            *components
+                .entry(node.declaration.name.clone())
+                .or_insert(0_usize) += 1;
+        }
+    }
+    let count = scenes.len();
+    for scene in scenes {
+        match prepare_scene(scene, base, assets, 0.) {
+            Ok((frame, _)) => {
+                vertices += frame.vertex_count();
+                draws += frame.draw_count();
+                instances += frame.objects.len() + frame.meshes.len();
+            }
+            Err(e) => load_errors.push(e),
+        }
+    }
+    Ok(
+        serde_json::json!({"sceneCount":count,"nodeCount":components.values().sum::<usize>(),
+        "components":components,"loadErrors":load_errors,
+        "geometry":{"vertices":vertices,"triangles":vertices/3,"instances":instances},
+        "render":{"estimatedDrawCalls":draws,"samplesPerPixel":lyoka_render::SAMPLES}}),
+    )
+}
+
+pub(crate) fn number(node: &ChildView, key: &str, default: f32) -> f32 {
+    node.arg(key)
+        .and_then(Value::as_number)
+        .map_or(default, |x| x as f32)
+}
+
+fn surface(
+    node: &ChildView,
+    mat: &mut Material,
+    assets: &mut Assets,
+    base: &Path,
+) -> Result<(), String> {
+    if node.arg("color").is_some() {
+        mat.color = color(node);
+    }
+    mat.metallic = number(node, "metallic", mat.metallic);
+    mat.roughness = number(node, "roughness", mat.roughness);
+    if let Some(path) = node.arg("texture").and_then(Value::as_str) {
+        mat.albedo = Some(assets.texture(base, path)?);
+    }
+    if let Some(path) = node.arg("metallicRoughnessTexture").and_then(Value::as_str) {
+        mat.orm = Some(assets.texture(base, path)?);
+    }
+    if let Some(path) = node.arg("normalTexture").and_then(Value::as_str) {
+        mat.normal = Some(assets.texture(base, path)?);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+fn frame(source: &str) -> Result<Frame, String> {
+    load(
+        source,
+        Path::new("."),
+        &mut Assets::new(Path::new("."))?,
+        0.,
+    )
+}
+
+/// Build one renderable frame at a time in seconds relative to the authored pose.
+pub fn load(source: &str, base: &Path, assets: &mut Assets, time: f32) -> Result<Frame, String> {
+    prepare(source, base, assets, time).map(|p| p.0)
+}
+
+/// Like [load], also returning the simulated scene for inspection.
+pub fn prepare(
+    source: &str,
+    base: &Path,
+    assets: &mut Assets,
+    time: f32,
+) -> Result<(Frame, scene::Scene), String> {
+    let mut scenes = scene::parse(source)?;
+    if scenes.len() != 1 {
+        return Err("render expects a file with exactly one lyoka.Scene".into());
+    }
+    prepare_scene(scenes.remove(0), base, assets, time)
+}
+
+fn prepare_scene(
+    mut scene: scene::Scene,
+    base: &Path,
+    assets: &mut Assets,
+    time: f32,
+) -> Result<(Frame, scene::Scene), String> {
+    let mut frame = Frame::default();
+    let paths = scene
+        .nodes
+        .iter()
+        .filter_map(|n| n.declaration.arg("source").and_then(Value::as_str))
+        .collect::<Vec<_>>();
+    if paths.len() > 1 {
+        assets.preload(base, &paths)?;
+    }
+    let terrain_count = crate::terra::build(&scene, base, assets, &mut frame)?;
+    crate::physics::simulate(&mut scene, time, &frame.meshes[..terrain_count])?;
+    let mut camera = false;
+    let mut light = false;
+    let mut environment = false;
+    let mut overrides = std::collections::HashMap::new();
+    for n in &scene.nodes {
+        if n.declaration.name == "lyoka.Material" {
+            let target = n
+                .declaration
+                .arg("parent")
+                .and_then(Value::as_str)
+                .ok_or("missing material parent")?;
+            if overrides.insert(target, &n.declaration).is_some() {
+                return Err(format!("duplicate material on {target}"));
+            }
+        }
+    }
+    for entry in &scene.nodes {
+        let node = &entry.declaration;
+        let world = entry.world;
+        let shape = match node.name.as_str() {
+            "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" | "lyoka.Landscape" => continue,
+            "lyoka.Particles" => {
+                crate::particles::emit(entry, time, &mut frame)?;
+                continue;
+            }
+            "lyoka.Environment" => {
+                if environment {
+                    return Err("only one environment per scene".into());
+                }
+                environment = true;
+                frame.exposure = number(node, "exposure", 1.);
+                frame.bloom = number(node, "bloom", 0.);
+                frame.vignette = number(node, "vignette", 0.);
+                frame.fog = number(node, "fog", 0.);
+                if let Some(s) = node.arg("sky").and_then(Value::as_str) {
+                    frame.sky = linear(s);
+                }
+                if let Some(path) = node.arg("hdr").and_then(Value::as_str) {
+                    frame.environment = Some(assets.environment(base, path)?);
+                }
+                continue;
+            }
+            "lyoka.Model" => {
+                let path = node
+                    .arg("source")
+                    .and_then(Value::as_str)
+                    .ok_or("missing model source")?;
+                let mut meshes = assets.model(base, path)?.sample(
+                    world,
+                    node.arg("animation").and_then(Value::as_str),
+                    time * number(node, "speed", 1.),
+                )?;
+                if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
+                    for mesh in &mut meshes {
+                        surface(mat, &mut mesh.material, assets, base)?;
+                    }
+                }
+                frame.meshes.extend(meshes);
+                continue;
+            }
+            "lyoka.Camera" => {
+                if camera {
+                    return Err("multiple cameras are not supported in previews".into());
+                }
+                camera = true;
+                frame.camera = world;
+                if let Some(angle) = node.arg("fieldOfView").and_then(Value::as_number) {
+                    frame.fov = (angle as f32).to_radians();
+                }
+                continue;
+            }
+            "lyoka.AreaLight" => {
+                let Some(Value::List(size)) = node.arg("size") else {
+                    return Err("area light needs size".into());
+                };
+                let axis = world.transform_vector3(Vec3::NEG_Z);
+                let power = light_color(node) * number(node, "intensity", 6.) / 9.;
+                for x in -1..=1 {
+                    for y in -1..=1 {
+                        let offset = Vec3::new(
+                            x as f32 * size[0].as_number().unwrap() as f32 / 3.,
+                            y as f32 * size[1].as_number().unwrap() as f32 / 3.,
+                            0.,
+                        );
+                        frame.lights.push(lyoka_render::luma::Light {
+                            position: world.transform_point3(offset),
+                            range: number(node, "range", 8.),
+                            intensity: power,
+                            cone: Some((axis, 179_f32.to_radians())),
+                        });
+                    }
+                }
+                continue;
+            }
+            "lyoka.PointLight" | "lyoka.SpotLight" => {
+                frame.lights.push(lyoka_render::luma::Light {
+                    position: world.transform_point3(Vec3::ZERO),
+                    intensity: light_color(node) * number(node, "intensity", 5.),
+                    range: number(node, "range", 8.),
+                    cone: (node.name == "lyoka.SpotLight").then(|| {
+                        (
+                            world.transform_vector3(Vec3::NEG_Z),
+                            number(node, "angle", 45.).to_radians(),
+                        )
+                    }),
+                });
+                continue;
+            }
+            "lyoka.DirectionalLight" => {
+                if light {
+                    return Err("only one directional light is supported in previews".into());
+                }
+                light = true;
+                frame.toward_light = world.transform_vector3(Vec3::Z);
+                frame.radiance = light_color(node)
+                    * (node
+                        .arg("intensity")
+                        .and_then(Value::as_number)
+                        .unwrap_or(50000.) as f32
+                        / 50000.);
+                frame.shadows = matches!(node.arg("shadows"), Some(Value::Bool(true)));
+                continue;
+            }
+            other => primitive(other)
+                .ok_or_else(|| format!("{other} is not supported by the primitive renderer"))?,
+        };
+        if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
+            let mut material = Material {
+                color: color(node),
+                ..Default::default()
+            };
+            surface(mat, &mut material, assets, base)?;
+            frame.materials.insert(frame.objects.len(), material);
+        }
+        frame.objects.push(Object {
+            shape,
+            world,
+            color: color(node),
+        });
+    }
+    if !overrides.is_empty() {
+        return Err("materials require a mesh or primitive parent".into());
+    }
+    if !camera {
+        return Err("render requires lyoka.Camera".into());
+    }
+    Ok((frame, scene))
+}
+
+/// Render a scene and replace the PNG after successful encoding.
+pub fn export(
+    input: &Path,
+    output: &Path,
+    width: u32,
+    height: u32,
+    time: f32,
+) -> Result<(), String> {
+    if output
+        .extension()
+        .is_none_or(|s| !s.eq_ignore_ascii_case("png"))
+    {
+        return Err("expected a .png output path".into());
+    }
+    let input = input.canonicalize().map_err(|e| e.to_string())?;
+    let base = input.parent().ok_or("invalid path")?;
+    let frame = load(&scene::read(&input)?, base, &mut Assets::new(base)?, time)?;
+    let renderer = Renderer::new()?;
+    let bytes = renderer.png(&frame, width, height)?;
+    use std::io::Write;
+    let dir = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+    file.write_all(&bytes).map_err(|e| e.to_string())?;
+    file.persist(output).map_err(|e| e.to_string())?;
+    println!(
+        "{} | {width}x{height} | {}",
+        renderer.adapter(),
+        output.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_uses_world_transforms_and_srgb() {
+        let frame = frame(
+            r##"view App {
+            lyoka.Scene {
+                lyoka.Entity("Rig", position: [1,2,3])
+                lyoka.Camera("Eye", parent: "Rig", position: [0,0,2], fieldOfView: 45)
+                lyoka.Cube("Box", parent: "Rig", color: "#FF8000")
+            }
+        }"##,
+        )
+        .unwrap();
+        assert_eq!(
+            frame.camera.transform_point3(Vec3::ZERO),
+            Vec3::new(1., 2., 5.)
+        );
+        assert_eq!(frame.fov, 45_f32.to_radians());
+        assert_eq!(
+            frame.objects[0].world.transform_point3(Vec3::ZERO),
+            Vec3::new(1., 2., 3.)
+        );
+        assert!(
+            frame.objects[0]
+                .color
+                .abs_diff_eq(Vec3::new(1., 0.21586, 0.), 0.00001)
+        );
+    }
+
+    #[test]
+    fn example_uses_all_three_meshes() {
+        let frame = frame(include_str!("../../../examples/Primitives.vk")).unwrap();
+        for mesh in [Primitive::Plane, Primitive::Cube, Primitive::Sphere] {
+            assert!(frame.objects.iter().any(|o| o.shape == mesh));
+        }
+        assert!(frame.shadows);
+    }
+
+    #[test]
+    fn incomplete_previews_fail_instead_of_skipping_nodes() {
+        assert!(frame("view A { lyoka.Scene { lyoka.Cube(\"Box\") } }").is_err());
+        assert!(
+            frame("view A { lyoka.Scene { lyoka.Model(\"Missing\",source:\"missing.glb\") } }")
+                .is_err()
+        );
+        assert_eq!(
+            frame(include_str!("../../../examples/Showroom/Sources/App.vk"))
+                .unwrap()
+                .meshes
+                .len(),
+            1
+        );
+    }
+}

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --locked -p lyoka-plugin
+      - run: cargo fmt --manifest-path tests/veka/Cargo.toml --check
+      - run: cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/veka-test
+        env:
+          VEKA_LIBRARY: ${{ github.workspace }}/target/veka-test/library

@@ -1,0 +1,8 @@
+view App {
+    lyoka.Scene {
+        lyoka.Entity("Rig", position: [2, 0, 0])
+        lyoka.Camera("Main", parent: "Rig", position: [0, 1, 5], fieldOfView: 60)
+        lyoka.DirectionalLight("Sun", rotation: [-45, 30, 0], intensity: 50000, shadows: true)
+        lyoka.Landscape("Ground", size: [100, 100])
+    }
+}

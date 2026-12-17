@@ -1,0 +1,8 @@
+// Written by Veka: the exact add-ons and plugins of this project. Keep it in git.
+{
+    addons: [
+    ],
+    plugins: [
+        { id: "theminiboss/lyoka", version: "0.1.0", sha256: "95b8e028b62d96bba730af9b23d41e9768863629d4084d88e005222ba03a45e4" },
+    ],
+}

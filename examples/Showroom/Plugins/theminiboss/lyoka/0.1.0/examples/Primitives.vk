@@ -1,0 +1,12 @@
+view Primitives {
+    lyoka.Scene {
+        lyoka.Camera("Studio", position: [0, 4.6, 7.6], rotation: [-25, 0, 0], fieldOfView: 32)
+        lyoka.DirectionalLight("Key", rotation: [-48, -54, 0], intensity: 53000, shadows: true)
+        lyoka.Plane("Floor", scale: [120, 1, 120], color: "#56627A")
+        lyoka.Entity("Display", rotation: [0, -12, 0])
+        lyoka.Cube("Plinth", parent: "Display", position: [0, 0.16, 0], scale: [4.8, 0.32, 2.8], color: "#E5DED3")
+        lyoka.Cube("Ocean", parent: "Display", position: [-1.04, 1.16, -0.15], rotation: [0, -18, 0], scale: [1.68, 1.68, 1.68], color: "#167F89")
+        lyoka.Sphere("Apricot", parent: "Display", position: [0.98, 1.29, -0.10], scale: [1.94, 1.94, 1.94], color: "#FF7945")
+        lyoka.Sphere("Pearl", parent: "Display", position: [0.02, 0.70, 0.96], scale: [0.76, 0.76, 0.76], color: "#FFD48A")
+    }
+}

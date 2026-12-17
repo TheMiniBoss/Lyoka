@@ -1,4 +1,80 @@
-# GPU textures in Veka runtime plugin views
+# Veka requirements for Lyoka
+
+## Veka Editor integration
+
+**Status** Project previews can call runtime views. Dedicated editor panels
+and menus are listed as v2 features in the [plugin guide](https://github.com/TheMiniBoss/Veka/blob/4fe399f1f52891672a2b473f0bd3dc3041bf3012/docs/PLUGINS.md).
+Reviewed against Veka 0.46.0 on 2026-12-17.
+
+Keep Lyoka's runtime views available in exported apps. Allow the same
+package to register editor-only controls for a 3D viewport, hierarchy,
+inspector and timeline. Provide the active document, project-relative
+asset resolution, selection events and edits through the editor's undo
+stack. Release subscriptions and GPU resources when the project closes.
+
+The existing image_rgba API could display a CPU preview inside the project
+view. It requires a readback and upload and cannot meet the GPU sharing
+requirement below.
+
+Acceptance test: activate Lyoka in a project, open a scene and select a
+model. Changing its position in the inspector should update the preview
+and source in one undoable operation. Export the project and verify only
+runtime views are present.
+
+## Executable helpers installed from a .vkplugin on macOS
+
+**Status** Automatic preservation of CLI execution permissions is blocked.
+Source inspection on 2026-12-17, pending a macOS runtime check.
+
+Veka's [ZIP installer](https://github.com/TheMiniBoss/Veka/blob/4fe399f1f52891672a2b473f0bd3dc3041bf3012/crates/veka-project/src/packages.rs)
+creates ordinary files and copies the contents without restoring the Unix
+executable bit. This affects the bundled Lyoka CLI and its MCP subcommand.
+The package records mode 0755 for the macOS CLI. Until Veka supports this
+case, the owner can explicitly enable execution on the installed bin/lyoka.
+
+Please support an explicit executable helper declaration or preserve owner
+execute permission on trusted plugin executables. Verify a fresh installation
+in both the user and project libraries by launching the CLI directly.
+
+## Unqualified plugin views in .vk files
+
+**Status** Direct unqualified plugin calls are blocked. Reviewed on 2026-12-17 by source inspection.
+
+Lyoka registers all views under one plugin prefix, including lighting (Luma)
+and terrain (Terra). Authors should be able to write `Scene`, `Camera`,
+`DirectionalLight` and `Landscape` without repeating `lyoka.`.
+
+The [plugin registry](https://github.com/TheMiniBoss/Veka/blob/main/crates/veka-app/src/plugins.rs)
+stores qualified names. The [evaluator](https://github.com/TheMiniBoss/Veka/blob/main/crates/veka-lang/src/eval.rs)
+recognizes plugin views through a member expression with a registered prefix.
+Omitting the manifest prefix defaults to the plugin name.
+
+Requested behavior: allow a file to opt into short names for an activated
+plugin. Keep qualified calls available to resolve ambiguity. Resolve names
+consistently in the editor, checker and runtime. Preserve the canonical name
+and arguments in the plugin's child view API.
+
+Acceptance test: compare a scene with short names against its qualified
+equivalent. Verify identical nested plugin calls and diagnostics for ambiguous
+names. Files without the opt-in must retain their existing behavior.
+
+## Nested scene declarations
+
+**Status** Blocked for recursive declaration inspection in ABI 1.2. Direct
+children were verified on Windows with Veka 0.46.0 on 2026-12-17.
+
+The [host's Call::declared](https://github.com/TheMiniBoss/Veka/blob/4fe399f1f52891672a2b473f0bd3dc3041bf3012/crates/veka-app/src/plugins.rs)
+copies only the name and arguments. The [Rust SDK](https://github.com/TheMiniBoss/Veka/blob/4fe399f1f52891672a2b473f0bd3dc3041bf3012/crates/veka-plugin/src/lib.rs)
+exposes no descendants on ChildView. The parent cannot distinguish a leaf
+from a declaration whose children were omitted.
+
+Please expose ordered descendants through both the plugin ABI and Rust SDK
+without requiring a child to be rendered. Verify that Scene can inspect
+Entity → Model → Material, including evaluated arguments, and detect
+unsupported children. Until then Lyoka uses direct declarations with explicit
+parent references. Nested declarations can be silently lost.
+
+## GPU textures in Veka runtime plugin views
 
 **Status** Blocked on the public Veka plugin ABI 1.2. Reviewed on 2026-12-16 by source inspection. No runtime test has been performed.
 

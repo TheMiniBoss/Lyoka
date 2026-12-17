@@ -1,0 +1,25 @@
+[package]
+name = "lyoka-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lyoka"
+path = "src/main.rs"
+
+[dependencies]
+lyoka-assets.workspace = true
+lyoka = { path = "../lyoka" }
+base64 = "0.22"
+lyoka-vk.workspace = true
+lyoka-render.workspace = true
+lyoka-core.workspace = true
+serde_json = "1"
+tempfile = "3"
+
+[dev-dependencies]
+png = "0.18"
+
+[lints]
+workspace = true
