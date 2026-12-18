@@ -73,7 +73,7 @@ fn check_fails_on_invalid_or_unsupported_input() {
         ("view App { lyoka.Scene(preview: 2) {} }", "boolean preview"),
         ("view App { Text(\"lyoka.Scene\") }", "no lyoka.Scene"),
         (
-            "view App { lyoka.Scene { lyoka.Entity(\"A\") { lyoka.Entity(\"B\") } } }",
+            "view App { lyoka.Scene { lyoka.Entity(\"A\") { lyoka.Entity(\"B\", parent: \"Other\") } } }",
             "nested",
         ),
         (
@@ -156,7 +156,7 @@ fn edits_are_confined_previewed_and_validated() {
             ),
             edit(2, "App.vk", "fieldOfView: 60", "fieldOfView: 200"),
             edit(3, "../Outside.vk", "Main", "Changed"),
-            edit(4, "App.vk", "Rig", "Other"),
+            edit(4, "App.vk", "Rig", "Sun"),
             tool(5, "inspect_scene", json!({"path":"../Outside.vk"})),
         ],
     );
@@ -351,4 +351,44 @@ fn mcp_animated_model_and_profile() {
             .unwrap()
             > 0.
     );
+}
+
+#[test]
+fn short_names_and_nesting_match_qualified_scenes() {
+    let source = r#"use lyoka
+view Demo {
+    Scene {
+        Entity("Rig",position:[2,0,0]) {
+            Camera("Eye",position:[0,1,5])
+            Cube("Box") {
+                Material("Clay",roughness:0.6)
+            }
+        }
+    }
+}"#;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Short.vk");
+    fs::write(&path, source).unwrap();
+    let inspect = Command::new(BIN)
+        .arg("inspect")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        inspect.status.success(),
+        "{}",
+        String::from_utf8_lossy(&inspect.stderr)
+    );
+    let report: Value = serde_json::from_slice(&inspect.stdout).unwrap();
+    assert_eq!(
+        report["scenes"][0]["nodes"][1]["worldPosition"],
+        json!([2., 1., 5.])
+    );
+    assert_eq!(report["scenes"][0]["nodes"][3]["parent"], "Box");
+    assert_eq!(report["nodeCount"], 4);
+    let replies = rpc(
+        dir.path(),
+        &[tool(1, "inspect_scene", json!({"path":"Short.vk"}))],
+    );
+    assert_eq!(data(&replies[0])["scenes"], report["scenes"]);
 }

@@ -1,15 +1,22 @@
 use crate::{runtime::number, scene::Scene};
 use lyoka_core::{Mat4, Quat, Vec3};
 use lyoka_vk::{Value, name};
-use rapier3d::prelude::{ColliderBuilder, PhysicsWorld, RigidBodyBuilder, Vector};
+use rapier3d::prelude::{ColliderBuilder, PhysicsWorld, RigidBodyBuilder, RigidBodyHandle, Vector};
 use std::collections::HashMap;
 
 fn vec3(v: Vec3) -> Vector {
     Vector::new(v.x, v.y, v.z)
 }
 
-/// Replay from the authored pose. Offline samples are independent of request order.
-pub fn simulate(
+pub(crate) struct Simulation {
+    world: PhysicsWorld,
+    bodies: HashMap<usize, (RigidBodyHandle, Vec3)>,
+    ids: HashMap<String, usize>,
+    step: u32,
+}
+
+pub(crate) fn simulate(
+    cache: &mut Option<Simulation>,
     scene: &mut Scene,
     time: f32,
     terrain: &[lyoka_assets::Mesh],
@@ -17,6 +24,52 @@ pub fn simulate(
     if !time.is_finite() || !(0.0..=60.).contains(&time) {
         return Err("time must be between 0 and 60 seconds".into());
     }
+    let step = (time * 120.).round() as u32;
+    if cache.as_ref().is_none_or(|s| s.step > step) {
+        *cache = Some(start(scene, terrain)?);
+    }
+    let simulation = cache.as_mut().unwrap();
+    let Simulation {
+        world, bodies, ids, ..
+    } = simulation;
+    if bodies.is_empty() || step == 0 {
+        return Ok(());
+    }
+    for _ in simulation.step..step {
+        world.step();
+    }
+    simulation.step = step;
+    let mut changes = HashMap::new();
+    for (&i, &(handle, scale)) in bodies.iter() {
+        let body = &world.bodies[handle];
+        let pose = Mat4::from_scale_rotation_translation(
+            scale,
+            Quat::from_array(body.rotation().to_array()),
+            Vec3::from_array(body.translation().to_array()),
+        );
+        changes.insert(i, pose * scene.nodes[i].world.inverse());
+    }
+    for i in 0..scene.nodes.len() {
+        let mut current = i;
+        loop {
+            if let Some(delta) = changes.get(&current) {
+                scene.nodes[i].world = *delta * scene.nodes[i].world;
+                break;
+            }
+            let Some(parent) = scene.nodes[current]
+                .declaration
+                .arg("parent")
+                .and_then(Value::as_str)
+            else {
+                break;
+            };
+            current = ids[parent];
+        }
+    }
+    Ok(())
+}
+
+fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, String> {
     let mut world = PhysicsWorld::default();
     world.integration_parameters.dt = 1. / 120.;
     let mut bodies = HashMap::new();
@@ -79,53 +132,27 @@ pub fn simulate(
             return Err(format!("duplicate body on {target}"));
         }
     }
-    if bodies.is_empty() || time == 0. {
-        return Ok(());
-    }
-    for mesh in terrain {
-        let vertices = mesh
-            .vertices
-            .iter()
-            .map(|p| vec3(mesh.world.transform_point3(Vec3::from_slice(p))))
-            .collect();
-        let faces = (0..mesh.vertices.len() as u32)
-            .step_by(3)
-            .map(|i| [i, i + 1, i + 2])
-            .collect();
-        let collider = ColliderBuilder::trimesh(vertices, faces).map_err(|e| e.to_string())?;
-        world.insert(RigidBodyBuilder::fixed(), collider);
-    }
-    for _ in 0..(time * 120.).round() as u32 {
-        world.step();
-    }
-    let mut changes = HashMap::new();
-    for (i, (handle, scale)) in bodies {
-        let body = &world.bodies[handle];
-        let pose = Mat4::from_scale_rotation_translation(
-            scale,
-            Quat::from_array(body.rotation().to_array()),
-            Vec3::from_array(body.translation().to_array()),
-        );
-        changes.insert(i, pose * scene.nodes[i].world.inverse());
-    }
-    for i in 0..scene.nodes.len() {
-        let mut current = i;
-        loop {
-            if let Some(delta) = changes.get(&current) {
-                scene.nodes[i].world = *delta * scene.nodes[i].world;
-                break;
-            }
-            let Some(parent) = scene.nodes[current]
-                .declaration
-                .arg("parent")
-                .and_then(Value::as_str)
-            else {
-                break;
-            };
-            current = ids[parent];
+    if !bodies.is_empty() {
+        for mesh in terrain {
+            let vertices = mesh
+                .vertices
+                .iter()
+                .map(|p| vec3(mesh.world.transform_point3(Vec3::from_slice(p))))
+                .collect();
+            let faces = (0..mesh.vertices.len() as u32)
+                .step_by(3)
+                .map(|i| [i, i + 1, i + 2])
+                .collect();
+            let collider = ColliderBuilder::trimesh(vertices, faces).map_err(|e| e.to_string())?;
+            world.insert(RigidBodyBuilder::fixed(), collider);
         }
     }
-    Ok(())
+    Ok(Simulation {
+        world,
+        bodies,
+        ids,
+        step: 0,
+    })
 }
 
 #[test]
@@ -140,7 +167,27 @@ fn ball_lands_on_plane_and_carries_child() {
     }}"#,
     )
     .unwrap();
-    simulate(&mut scenes[0], 2., &[]).unwrap();
+    simulate(&mut None, &mut scenes[0], 2., &[]).unwrap();
     assert!((scenes[0].nodes[2].world.w_axis.y - 0.5).abs() < 0.03);
     assert!((scenes[0].nodes[4].world.w_axis.y - 1.5).abs() < 0.03);
+}
+
+#[test]
+fn incremental_playback_matches_independent_samples_after_seek() {
+    let src = r#"use lyoka
+view Demo {
+    Scene {
+        Sphere("Ball",position:[0,3,0]){
+            RigidBody("Body",dynamic:true)
+        }
+    }
+}"#;
+    let mut cache = None;
+    for time in [0., 0.1, 0.3, 1., 0.2, 0., 0.5] {
+        let mut next = crate::scene::parse(src).unwrap().remove(0);
+        let mut reference = crate::scene::parse(src).unwrap().remove(0);
+        simulate(&mut cache, &mut next, time, &[]).unwrap();
+        simulate(&mut None, &mut reference, time, &[]).unwrap();
+        assert_eq!(next.nodes[0].world, reference.nodes[0].world);
+    }
 }

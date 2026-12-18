@@ -6,7 +6,7 @@ Lyoka is a Rust 3D engine for Windows and macOS, designed for distribution as a
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.1.1 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.0 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
@@ -112,12 +112,25 @@ and keeps their subtrees intact. Cycles and foreign handles are rejected.
 ## Veka scenes
 
 See the [Showroom example](examples/Showroom/Sources/App.vk). The plugin
-uses the Veka 1.2 ABI. A `lyoka.Scene` block accepts an optional `preview: true` flag.
-Declare each node directly inside it, with a unique, nonempty name as
-the first positional argument. Use `parent: "Rig"` to reference another
-node in the same scene, including one declared later. **Do not nest nodes
-inside each other.** Veka currently omits grandchildren from the plugin
-metadata, so they would disappear without a diagnostic.
+uses Veka 0.52.0 and ABI 1.4. Short names require `use lyoka` at file
+scope. Qualified calls still work. Give every node a unique, nonempty
+name. Nest children under their parent or set `parent: "Rig"` explicitly,
+including forward references. Conflicting parents and cycles are errors.
+
+```swift
+use lyoka
+
+view Studio {
+    Scene(preview: true) {
+        Entity("Rig") {
+            Camera("Eye", position: [0, 1, 5])
+        }
+        Cube("Box") {
+            Material("Clay", color: "#EB7355", roughness: 0.7)
+        }
+    }
+}
+```
 
 Every node accepts optional `position`, `rotation` and `scale` triples.
 In .vk files rotation uses degrees applied around fixed X, Y, then Z axes.
@@ -142,13 +155,17 @@ The Rust API uses radians. The initial local transform is the identity.
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
-The plugin renders evaluated declarations on a background worker into a
-576 × 324 RGBA image. Veka copies the pixels into the project preview.
-Use `lyoka.Scene(preview: true)` to orbit the origin, adjust zoom, step time,
-inspect a node's parent and world position, or reload assets. These controls
-also appear in exported apps if the flag remains enabled. They never write the
-source. Set `LYOKA_ASSET_ROOT` before launching the editor for scenes with
-external files. Otherwise the working directory is used.
+Veka provides the source directory and project root. Preview controls
+include orbit, zoom, node inspection, asset reload and playback. Play advances
+the simulation at 120 Hz and loops after 60 seconds. Remove `preview: true`
+to hide controls in exported views. Changes to the camera are temporary.
+
+The final pass writes sRGB-encoded BGRA8 directly into the compositor texture.
+Metal uses Veka's command queue. On D3D12, wgpu 30 creates its own direct
+queue on the same device. GPU fence signals and waits order the two queues.
+The native handoff has no pixel readback. Set `LYOKA_CPU_PREVIEW=1` for the
+fixed-size RGBA preview with manual time stepping.
+
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,
 validation and MCP component descriptions.
 
@@ -172,8 +189,7 @@ column-major order. Showroom's Main camera has world position [2, 1, 5].
 Static analysis with `check` or `inspect` uses Veka's parser and the plugin's scene builder. It reads a single
 file, walks view bodies and container blocks, and checks both branches of
 outer conditionals. It does not execute the app, resolve imported scenes,
-type-check unrelated UI, or load assets. Scene nodes must be direct calls
-with literal arguments. Dynamic expressions inside scenes and nested nodes
+type-check unrelated UI, or load assets. Scene declarations use literal arguments. Dynamic expressions inside scenes
 produce diagnostics. Use Veka's own project checks alongside these tools.
 
 ### Connect a client
@@ -257,6 +273,6 @@ Use English for code, documentation and GitHub contributions. Name branches
 
 ## Veka integration
 
-[Required upstream changes](VEKA_REQUIREMENTS.md) cover texture sharing,
-nested declarations, unqualified names and executable permissions.
-Lyoka currently runs its own MCP server.
+[Veka requirements](VEKA_REQUIREMENTS.md) tracks remaining host and editor
+integration work. Lyoka currently runs its own MCP server. See the
+[chat handoff](HANDOFF.md) for recent changes and test commands.

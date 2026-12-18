@@ -1,5 +1,57 @@
 # Veka requirements for Lyoka
 
+## Lyoka 0.2.0 on 2026-12-18
+
+The plugin and test host pin [Veka 0.52.0, ABI 1.4](https://github.com/TheMiniBoss/Veka/blob/01dece839f4d8c3b7afa06a8a96a64963bd1ccd0/Docs/PLUGINS.md).
+The migration resolves short names, nested declarations, resource paths
+and native view presentation. The manifest declares the macOS CLI as an
+executable. The Windows test loads Lyoka's DLL into Veka, renders through
+the DX12 compositor and checks orbit, playback, resize and scale. The
+plugin's queue and Veka's queue share a device and use GPU fences. Only
+the test reads the final composed image back for pixel assertions.
+
+### Remaining requests for the Veka team
+
+- Expose editor panels, selection, document edits and undo support to
+  activated plugins. Current controls are part of the rendered view.
+- Support GPU views in embedded host mode for Unreal and Unity. The native
+  window API is sufficient for the current desktop renderer.
+- Expose a supported plugin tool registration path in the Veka MCP server.
+  The Lyoka MCP server still runs independently.
+
+Validate the real editor window and the macOS install and Metal path
+separately. See [HANDOFF.md](HANDOFF.md) for reproduction steps.
+
+## Historical review before the Lyoka 0.2.0 migration
+
+The remaining sections record findings from Lyoka 0.1.1. They describe the
+old dependency and should not be used as current setup instructions.
+
+Lyoka 0.1.1 pinned Veka 0.46.0 (ABI 1.2). The sections below describe
+that baseline. [Veka main at 01dece8](https://github.com/TheMiniBoss/Veka/blob/01dece839f4d8c3b7afa06a8a96a64963bd1ccd0/Docs/CHANGELOG.md)
+reports 0.52.0 (ABI 1.4). The latest remote tag found was v0.46.0-261214.1.
+
+| Requirement | Status on the reviewed main commit |
+| --- | --- |
+| Executable helpers | Implemented in 0.46.1. ZIP modes are preserved and the manifest accepts `executables`. macOS installation remains untested here. |
+| Nested declarations | Implemented in 0.47.0 through `ChildView::children`. Lyoka must consume the tree and update its static parser. |
+| Asset paths | Implemented in 0.47.0 through `ViewCall::source_dir()` and `project_dir()`. Lyoka still needs to use these paths and scope cached requests by directory. |
+| Unqualified views | Implemented in 0.52.0. The runtime accepts `use lyoka`. Add manifest view names and resolve short names in Lyoka's static analysis before switching shared examples. |
+| GPU handoff | Implemented in 0.51.0 for native windows. Lyoka must opt into `gpu-views` and render on the supplied device and queue. Host mode for game engines remains unsupported. |
+| Editor panels and menus | Still listed as future editor extensions in the [plugin guide](https://github.com/TheMiniBoss/Veka/blob/01dece839f4d8c3b7afa06a8a96a64963bd1ccd0/Docs/PLUGINS.md). |
+
+Windows tests against 0.52.0 in an isolated copy:
+
+- The unchanged Lyoka 0.1.1 DLL passed the Showroom RGBA and interaction
+  checks on a headless Veka surface with both qualified and short names.
+- The shipped CLI rejects `use lyoka`. With the newer SDK the static parser
+  still reports no scene. All 31 existing tests passed after initializing
+  the new children field in two Rust constructors in the test copy.
+- A separate Veka GPU drawing on an RTX 3080 used DirectX 12 and alternated
+  two native textures. Composed pixels matched red and green test frames at
+  128 × 64 and after scaling to 256 × 128. This exercises the Veka renderer,
+  not Lyoka's native GPU bridge. No manual editor or macOS test was run.
+
 ## Veka Editor integration
 
 **Status** Project previews can call runtime views. Dedicated editor panels

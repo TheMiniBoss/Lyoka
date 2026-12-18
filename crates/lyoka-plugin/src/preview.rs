@@ -14,6 +14,8 @@ pub const HEIGHT: u32 = 324;
 
 #[derive(Clone, PartialEq)]
 pub struct Request {
+    pub base: PathBuf,
+    pub root: PathBuf,
     pub children: Vec<ChildView>,
     pub angle: i64,
     pub zoom: i64,
@@ -28,35 +30,43 @@ type Output = Result<Arc<Snapshot>, String>;
 type Entries = Arc<Mutex<VecDeque<(Request, Option<Output>)>>>;
 
 #[derive(Default)]
-struct Engine {
+pub struct Engine {
+    playback: runtime::Playback,
     renderer: Option<Renderer>,
     revision: i64,
     resources: Option<(PathBuf, Assets)>,
 }
 impl Engine {
-    fn draw(&mut self, req: &Request) -> Output {
+    pub fn sample(
+        &mut self,
+        req: &Request,
+        time: f32,
+    ) -> Result<(lyoka::render::Frame, scene::Scene), String> {
         if self.revision != req.revision {
             self.resources = None;
             self.revision = req.revision;
         }
         let scene = scene::from_views(&req.children)?;
-        let base = match std::env::var_os("LYOKA_ASSET_ROOT") {
-            Some(path) => PathBuf::from(path),
-            None => std::env::current_dir().map_err(|e| e.to_string())?,
-        };
+        let base = &req.base;
         if self
             .resources
             .as_ref()
-            .is_none_or(|(path, _)| path != &base)
+            .is_none_or(|(path, _)| path != &req.root)
         {
-            self.resources = Some((base.clone(), Assets::new(&base)?));
+            self.playback = runtime::Playback::default();
+            self.resources = Some((req.root.clone(), Assets::new(&req.root)?));
         }
         let assets = &mut self.resources.as_mut().unwrap().1;
-        let (mut frame, sampled) =
-            runtime::prepare_scene(scene, &base, assets, req.tick as f32 * 0.1)
-                .map_err(|e| format!("{e} (asset root: {})", base.display()))?;
+        let (mut frame, sampled) = self
+            .playback
+            .sample(scene, base, assets, time)
+            .map_err(|e| format!("{e} (asset root: {})", base.display()))?;
         frame.camera = Mat4::from_rotation_y((req.angle as f32).to_radians()) * frame.camera;
         frame.fov = (frame.fov * 0.9f32.powi(req.zoom as i32)).clamp(0.01, 3.13);
+        Ok((frame, sampled))
+    }
+    fn draw(&mut self, req: &Request) -> Output {
+        let (frame, sampled) = self.sample(req, req.tick as f32 * 0.1)?;
         if self.renderer.is_none() {
             self.renderer = Some(Renderer::new()?);
         }

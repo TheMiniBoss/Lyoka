@@ -3,7 +3,7 @@ members = ["crates/lyoka*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -14,8 +14,8 @@ lyoka-core = { path = "crates/lyoka-core" }
 lyoka-vk = { path = "crates/lyoka-vk" }
 lyoka-render = { path = "crates/lyoka-render" }
 lyoka-assets = { path = "crates/lyoka-assets" }
-veka-plugin = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
-veka-lang = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
+veka-plugin = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-lang = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

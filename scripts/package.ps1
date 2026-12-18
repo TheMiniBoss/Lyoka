@@ -58,6 +58,9 @@ function New-LyokaPackage([string[]] $Platforms) {
         'examples/Showroom/Showroom.veka' = 'examples/Showroom/Showroom.veka'
         'examples/Showroom/Sources/App.vk' = 'examples/Showroom/Sources/App.vk'
     }
+    foreach ($asset in @('Gallery.vk','Valley.vk','Primitives.vk','Models/Vase.gltf','Models/Vase.glb','Models/Vase.bin','Models/Vase.png')) {
+        $entries["examples/Showroom/Sources/$asset"] = "examples/Showroom/Sources/$asset"
+    }
     $manifest = Get-Content -LiteralPath 'plugin.vk' -Raw
     if (!$manifest.Contains(('version: "{0}"' -f $version))) { throw 'Plugin and Cargo versions differ.' }
     foreach ($os in $files.Keys) {
@@ -98,7 +101,10 @@ function Test-LyokaPackage([string] $Path) {
         cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/veka-test -- $Path
         $installed = Join-Path $env:VEKA_LIBRARY "Plugins/theminiboss/lyoka/$version"
         $cli = Join-Path $installed "bin/$($files[$platform][1])"
-        if ($IsMacOS) { chmod u+x $cli }
+        if ($IsMacOS) {
+            test -x $cli
+            if ($LASTEXITCODE) { throw 'Veka did not preserve the CLI execute bit.' }
+        }
         if ((& $cli --version) -ne "lyoka $version") { throw 'CLI version mismatch.' }
         $examples = Join-Path $installed 'examples'
         & $cli check (Join-Path $examples 'Primitives.vk')

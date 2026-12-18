@@ -180,6 +180,7 @@ pub struct Renderer {
     pipeline: w::RenderPipeline,
     shadow: w::RenderPipeline,
     post: w::RenderPipeline,
+    native_post: w::RenderPipeline,
     vertices: w::Buffer,
     ranges: [Range<u32>; 3],
     adapter: String,
@@ -208,6 +209,15 @@ impl Renderer {
         let (device, queue) =
             pollster::block_on(adapter.request_device(&w::DeviceDescriptor::default()))
                 .map_err(|e| e.to_string())?;
+        Self::from_device(device, queue, info)
+    }
+
+    /// Build pipelines on an existing graphics device and its submission queue.
+    pub fn from_device(
+        device: w::Device,
+        queue: w::Queue,
+        info: w::AdapterInfo,
+    ) -> Result<Self, String> {
         let scope = device.push_error_scope(w::ErrorFilter::Validation);
         let module = device.create_shader_module(w::include_wgsl!("preview.wgsl"));
         let descriptor = w::RenderPipelineDescriptor {
@@ -245,27 +255,31 @@ impl Renderer {
             cache: None,
         };
         let pipeline = device.create_render_pipeline(&descriptor);
-        let post = device.create_render_pipeline(&w::RenderPipelineDescriptor {
-            label: Some("HDR resolve"),
-            layout: None,
-            vertex: w::VertexState {
-                module: &module,
-                entry_point: Some("fullscreen"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(w::FragmentState {
-                module: &module,
-                entry_point: Some("post"),
-                targets: &[Some(COLOR.into())],
-                compilation_options: Default::default(),
-            }),
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let build_post = |entry, format: w::TextureFormat| {
+            device.create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some("HDR resolve"),
+                layout: None,
+                vertex: w::VertexState {
+                    module: &module,
+                    entry_point: Some("fullscreen"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(w::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    targets: &[Some(format.into())],
+                    compilation_options: Default::default(),
+                }),
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let post = build_post("post", COLOR);
+        let native_post = build_post("present", w::TextureFormat::Bgra8Unorm);
         let shadow = device.create_render_pipeline(&w::RenderPipelineDescriptor {
             label: Some("Luma depth"),
             vertex: w::VertexState {
@@ -291,6 +305,7 @@ impl Renderer {
             pipeline,
             shadow,
             post,
+            native_post,
             vertices,
             ranges,
             adapter: format!("{} ({:?})", info.name, info.backend),
@@ -311,6 +326,26 @@ impl Renderer {
 
     /// Draw into a sampleable GPU texture without a CPU readback.
     pub fn render(&self, frame: &Frame, width: u32, height: u32) -> Result<w::Texture, String> {
+        self.draw(frame, width, height, None)?
+            .ok_or("missing offscreen target".into())
+    }
+
+    /// Write sRGB-encoded BGRA directly into the compositor texture.
+    pub fn present(&self, frame: &Frame, output: &w::Texture) -> Result<(), String> {
+        if output.format() != w::TextureFormat::Bgra8Unorm {
+            return Err("expected BGRA8Unorm".into());
+        }
+        self.draw(frame, output.width(), output.height(), Some(output))
+            .map(|_| ())
+    }
+
+    fn draw(
+        &self,
+        frame: &Frame,
+        width: u32,
+        height: u32,
+        external: Option<&w::Texture>,
+    ) -> Result<Option<w::Texture>, String> {
         let (globals, mut instances) = frame.buffers(width, height)?;
         let batches = batch::pack(
             frame,
@@ -455,17 +490,27 @@ impl Renderer {
             })
         };
         let render = w::TextureUsages::RENDER_ATTACHMENT;
-        let output = texture(
-            COLOR,
-            1,
-            render | w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_SRC,
-        );
-        let target = output.create_view(&Default::default());
+        let post = if external.is_some() {
+            &self.native_post
+        } else {
+            &self.post
+        };
+        let output = external.is_none().then(|| {
+            texture(
+                COLOR,
+                1,
+                render | w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_SRC,
+            )
+        });
+        let target = external
+            .or(output.as_ref())
+            .unwrap()
+            .create_view(&Default::default());
         let resolve = texture(HDR, 1, render | w::TextureUsages::TEXTURE_BINDING)
             .create_view(&Default::default());
         let post_group = d.create_bind_group(&w::BindGroupDescriptor {
             label: None,
-            layout: &self.post.get_bind_group_layout(0),
+            layout: &post.get_bind_group_layout(0),
             entries: &[
                 w::BindGroupEntry {
                     binding: 0,
@@ -565,7 +610,7 @@ impl Renderer {
                 })],
                 ..Default::default()
             });
-            pass.set_pipeline(&self.post);
+            pass.set_pipeline(post);
             pass.set_bind_group(0, &post_group, &[]);
             pass.draw(0..3, 0..1);
         }

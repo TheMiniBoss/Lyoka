@@ -3,9 +3,9 @@
 The first seven steps provide the engine workspace, scene graph, .vk plugin,
 CLI, standalone MCP server, GPU preview and packaging. Windows x64 has been
 tested locally. Run the package workflow on macOS to validate Metal and the
-universal build. Step 8 now includes a CPU-backed inline preview with orbit, zoom,
-time stepping and node inspection. Zero-copy rendering and dedicated panels
-still require [Veka extensions](VEKA_REQUIREMENTS.md).
+universal build. Step 8 now provides a native GPU view, playback, resize and
+inline controls. Dedicated editor panels and host-mode GPU views still
+require [Veka extensions](VEKA_REQUIREMENTS.md).
 The following features work in the offscreen pipeline independently of step 8.
 
 | Step | Available today | Further engine work |
@@ -18,7 +18,7 @@ The following features work in the offscreen pipeline independently of step 8.
 | 14 | Forward+ with CPU light lists for 32 × 32 pixel tiles and GPU shading | GPU list building and depth-aware assignment |
 | 15 | HDR sky, approximate environment lighting and manual exposure | Filtered environment maps and adaptive exposure |
 | 16 | Looping linear and step transform clips, CPU skinning with four influences | Blending, morph targets and GPU skinning |
-| 17 | Rapier replay for cubes, uniformly scaled spheres, fixed planes and terrain | Persistent simulation and additional collider types |
+| 17 | Incremental Rapier simulation and replay for cubes, uniformly scaled spheres, fixed planes and terrain | Additional collider types |
 | 18 | Terra procedural or image heights, distance-based resolution and instanced vegetation | Chunk streaming and layered surfaces |
 | 19 | Deterministic ballistic particles with instanced cubes | GPU simulation and transparent sprites |
 | 20 | Tone mapping, bloom, fog, vignette and 4x MSAA | Volumetric scattering and temporal effects |

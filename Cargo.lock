@@ -1039,7 +1039,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lyoka"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lyoka-assets",
  "lyoka-core",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-assets"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "glam 0.33.12",
@@ -1064,7 +1064,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64",
  "lyoka",
@@ -1079,7 +1079,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bevy_ecs",
  "glam 0.33.12",
@@ -1087,16 +1087,21 @@ dependencies = [
 
 [[package]]
 name = "lyoka-plugin"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lyoka",
  "lyoka-vk",
+ "objc2",
+ "objc2-metal",
+ "pollster",
  "veka-plugin",
+ "wgpu",
+ "windows",
 ]
 
 [[package]]
 name = "lyoka-render"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -1109,7 +1114,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-vk"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lyoka-core",
  "veka-plugin",
@@ -2149,8 +2154,8 @@ dependencies = [
 
 [[package]]
 name = "veka-anima"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "veka-colora",
  "veka-foundation",
@@ -2158,21 +2163,21 @@ dependencies = [
 
 [[package]]
 name = "veka-colora"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "veka-foundation",
 ]
 
 [[package]]
 name = "veka-foundation"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 
 [[package]]
 name = "veka-graphics"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "lyon_tessellation",
  "png",
@@ -2183,8 +2188,8 @@ dependencies = [
 
 [[package]]
 name = "veka-lang"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "smallvec",
  "veka-anima",
@@ -2195,13 +2200,13 @@ dependencies = [
 
 [[package]]
 name = "veka-plugin"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 
 [[package]]
 name = "veka-symbols"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "veka-foundation",
  "veka-graphics",
@@ -2209,8 +2214,8 @@ dependencies = [
 
 [[package]]
 name = "veka-text"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "parley",
  "veka-foundation",
@@ -2219,8 +2224,8 @@ dependencies = [
 
 [[package]]
 name = "veka-ui"
-version = "0.46.0"
-source = "git+https://github.com/TheMiniBoss/Veka.git?rev=4fe399f1f52891672a2b473f0bd3dc3041bf3012#4fe399f1f52891672a2b473f0bd3dc3041bf3012"
+version = "0.52.0"
+source = "git+https://github.com/TheMiniBoss/Veka.git?rev=01dece839f4d8c3b7afa06a8a96a64963bd1ccd0#01dece839f4d8c3b7afa06a8a96a64963bd1ccd0"
 dependencies = [
  "slotmap",
  "smallvec",

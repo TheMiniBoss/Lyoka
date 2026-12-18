@@ -1,0 +1,10 @@
+{
+    nom: "Showroom",
+    id: "com.theminiboss.showroom",
+    version: "0.1.0",
+    entree: "Sources/App.vk",
+    vue: "App",
+    fenetre: { titre: "Showroom", largeur: 800, hauteur: 600 },
+    plateformes: ["windows", "macos"],
+    plugins: [{ id: "theminiboss/lyoka", version: "^0.2.0" }],
+}

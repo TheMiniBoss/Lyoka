@@ -148,7 +148,7 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
     return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);
 }
 
-@fragment fn post(@builtin(position) pos:vec4f)->@location(0) vec4f{
+fn mapped(pos:vec4f)->vec4f{
     let uv=pos.xy/frame.screen.xy;
     let clip=vec4f(uv*vec2f(2,-2)+vec2f(-1,1),0.5,1);
     let world=frame.inv_vp*clip;
@@ -170,4 +170,15 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
     // Smooth highlight compression above middle grey.
     let high=max(c-0.65,vec3f(0));
     return vec4f(min(c,vec3f(0.65))+0.35*high/(0.35+high),1.);
+}
+
+@fragment fn post(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    return mapped(pos);
+}
+
+// Veka's BGRA8 target expects encoded values and premultiplied alpha.
+@fragment fn present(@builtin(position) pos:vec4f)->@location(0) vec4f {
+    let c = max(mapped(pos).rgb,vec3f(0.));
+    let encoded = select(1.055*pow(c,vec3f(1./2.4))-0.055,12.92*c,c<=vec3f(0.0031308));
+    return vec4f(encoded,1.);
 }

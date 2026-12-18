@@ -2,6 +2,7 @@ use super::*;
 
 fn node(kind: &str, id: &str, args: &[(&str, Value)]) -> ChildView {
     let mut view = ChildView {
+        children: Vec::new(),
         name: format!("lyoka.{kind}"),
         args: vec![(None, Value::Text(id.into()))],
     };

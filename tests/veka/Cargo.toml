@@ -10,8 +10,12 @@ publish = false
 debug = 0
 
 [dependencies]
-veka-project = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
-veka-ffi = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
-veka-app = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
-veka-ui = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
-veka-graphics = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "4fe399f1f52891672a2b473f0bd3dc3041bf3012" }
+veka-project = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-ffi = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-app = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-ui = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-graphics = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+veka-render-wgpu = { git = "https://github.com/TheMiniBoss/Veka.git", rev = "01dece839f4d8c3b7afa06a8a96a64963bd1ccd0" }
+wgpu = {version="30",default-features=false,features=["std","dx12","metal","wgsl"]}
+pollster = "1"
+png = "0.18"

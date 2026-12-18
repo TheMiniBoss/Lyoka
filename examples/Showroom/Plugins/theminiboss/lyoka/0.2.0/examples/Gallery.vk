@@ -1,0 +1,17 @@
+use lyoka
+
+view Gallery {
+    Scene(preview: true) {
+        Camera("Studio", position: [0, 3.2, 6.4], rotation: [-20, 0, 0], fieldOfView: 32)
+        AreaLight("Softbox", size: [3, 2], position: [0, 3, 2], rotation: [-42, 0, 0], intensity: 2, temperature: 4700)
+        PointLight("Fill", position: [3, 3, 1], intensity: 3, color: "#FFC0A0")
+        SpotLight("Rim", position: [-2, 3, -2], rotation: [-35, 180, 0], intensity: 14, color: "#99DDFF")
+        DirectionalLight("Sun", rotation: [-42, -38, 0], shadows: true)
+        Model("Left", source: "Models/Vase.gltf", position: [-1.12, 0.30, 0])
+        Model("Right", source: "Models/Vase.glb", animation: "Bend", position: [1.12, 0.30, 0])
+        Cube("Plinth", scale: [4.5, 0.30, 2.2], position: [0, 0.15, 0], color: "#E6C690") {
+            Material("Brass", metallic: 0.70, roughness: 0.35)
+        }
+        Plane("Floor", scale: [200, 1, 200], color: "#4A566A")
+    }
+}

@@ -38,7 +38,7 @@ fn describe(name: &str) -> Result<Json, String> {
     let name = name.strip_prefix("lyoka.").unwrap_or(name);
     if name == "Scene" {
         return Ok(
-            json!({"name":"lyoka.Scene","arguments":[{"name":"preview","type":"Boolean","required":false}],"children":"Direct Lyoka nodes only. Use parent for hierarchy."}),
+            json!({"name":"lyoka.Scene","arguments":[{"name":"preview","type":"Boolean","required":false}],"children":"Nest nodes to inherit their parent, or use explicit parent links. Add use lyoka at file scope for short names."}),
         );
     }
     let component = COMPONENTS
@@ -61,10 +61,10 @@ fn describe(name: &str) -> Result<Json, String> {
             Kind::Fraction => "Number in [0,1]",
             Kind::Color => "#RRGGBB",
         };
-        json!({"name":key,"required":component.required.contains(key),"description":description})
+        json!({"name":key,"required":component.required.contains(key),"inferredWhenNested":*key=="parent","description":description})
     }).collect::<Vec<_>>();
     Ok(
-        json!({"name":format!("lyoka.{name}"),"positional":"Unique nonempty node name","properties":fields}),
+        json!({"name":format!("lyoka.{name}"),"shortName":name,"import":"use lyoka","positional":"Unique nonempty node name","properties":fields}),
     )
 }
 
