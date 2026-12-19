@@ -34,7 +34,7 @@ function Build-LyokaBinaries {
         foreach ($file in $files.macos) {
             $universal = Join-Path $native $file
             lipo -create "target/aarch64-apple-darwin/release/$file" "target/x86_64-apple-darwin/release/$file" -output $universal
-            lipo -verify_arch arm64 x86_64 $universal
+            lipo "$universal" -verify_arch arm64 x86_64
             codesign --force --sign - $universal
             codesign --verify $universal
         }
