@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['build/lyoka-0.2.0']
-    paths: ['.github/workflows/package.yml']
+    paths: ['.github/workflows/package.yml', 'scripts/package.ps1']
 
 permissions:
   contents: read
