@@ -3,7 +3,8 @@ name: Package Lyoka
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: ['build/lyoka-0.2.0']
+    paths: ['.github/workflows/package.yml']
 
 permissions:
   contents: read
