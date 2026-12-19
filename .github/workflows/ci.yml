@@ -17,7 +17,23 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch and verify triggering commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${#GITHUB_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) exit 1 ;;
+          esac
+          git init --object-format="$format" .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA" || {
+            echo "::error::Ref moved since this run started. Start a new run."
+            exit 1
+          }
+          git checkout --detach "$GITHUB_SHA"
       - run: rustup default stable
       - run: rustup component add rustfmt clippy
       - run: cargo fmt --all --check
