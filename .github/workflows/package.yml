@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/package.yml']
+    paths: ['.github/workflows/package.yml', 'scripts/package.ps1']
     tags: ['v*']
 
 permissions:
