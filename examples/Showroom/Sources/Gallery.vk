@@ -1,7 +1,7 @@
 use lyoka
 
 view Gallery {
-    Scene(preview: true) {
+    Scene(autoplay: true) {
         Camera("Studio", position: [0, 3.2, 6.4], rotation: [-20, 0, 0], fieldOfView: 32)
         AreaLight("Softbox", size: [3, 2], position: [0, 3, 2], rotation: [-42, 0, 0], intensity: 2, temperature: 4700)
         PointLight("Fill", position: [3, 3, 1], intensity: 3, color: "#FFC0A0")

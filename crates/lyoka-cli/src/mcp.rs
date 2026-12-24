@@ -38,7 +38,7 @@ fn describe(name: &str) -> Result<Json, String> {
     let name = name.strip_prefix("lyoka.").unwrap_or(name);
     if name == "Scene" {
         return Ok(
-            json!({"name":"lyoka.Scene","arguments":[{"name":"preview","type":"Boolean","required":false}],"children":"Nest nodes to inherit their parent, or use explicit parent links. Add use lyoka at file scope for short names."}),
+            json!({"name":"lyoka.Scene","arguments":[{"name":"autoplay","type":"Boolean","required":false},{"name":"speed","type":"Number","minimum":0,"maximum":4,"required":false}],"children":"Nest nodes to inherit their parent, or use explicit parent links. Add use lyoka at file scope for short names."}),
         );
     }
     let component = COMPONENTS

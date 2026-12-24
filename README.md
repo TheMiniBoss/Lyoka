@@ -6,7 +6,7 @@ Lyoka is a Rust 3D engine for Windows and macOS, designed for distribution as a
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.0 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.1 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
@@ -121,7 +121,7 @@ including forward references. Conflicting parents and cycles are errors.
 use lyoka
 
 view Studio {
-    Scene(preview: true) {
+    Scene(autoplay: true) {
         Entity("Rig") {
             Camera("Eye", position: [0, 1, 5])
         }
@@ -155,16 +155,19 @@ The Rust API uses radians. The initial local transform is the identity.
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
-Veka provides the source directory and project root. Preview controls
-include orbit, zoom, node inspection, asset reload and playback. Play advances
-the simulation at 120 Hz and loops after 60 seconds. Remove `preview: true`
-to hide controls in exported views. Changes to the camera are temporary.
+Veka supplies the source directory and project root. The native viewport
+fills the available space without buttons or inspector rows. Use
+`Scene(autoplay: true, speed: 0.5)` for half-speed playback in Veka.
+Playback defaults to off, speed defaults to 1 and accepts 0 through 4.
+Zero pauses the clock. Playback loops after 60 simulation seconds.
+The legacy boolean `preview` is accepted and ignored. CLI and MCP renders
+continue to sample the requested time independently of playback.
 
 The final pass writes sRGB-encoded BGRA8 directly into the compositor texture.
 Metal uses Veka's command queue. On D3D12, wgpu 30 creates its own direct
 queue on the same device. GPU fence signals and waits order the two queues.
 The native handoff has no pixel readback. Set `LYOKA_CPU_PREVIEW=1` for the
-fixed-size RGBA preview with manual time stepping.
+fixed-size RGBA preview at time zero.
 
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,
 validation and MCP component descriptions.
@@ -263,9 +266,9 @@ cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/vek
 ```
 
 The last command stages the example and the native plugin in
-`target/veka-test/Showroom`, loads the library with Veka and checks the
-camera's world position in a headless UI frame. Set `LYOKA_TEST_GPU=1`
-to verify Veka's image draw command and simulate clicks on the controls. Set `VEKA_LIBRARY` to an
+`target/veka-test/Showroom`, loads the library with Veka and checks that
+the scene has no buttons. Set `LYOKA_TEST_GPU=1` to check animation,
+resizing and scale, or also set `LYOKA_CPU_PREVIEW=1` for image readback. Set `VEKA_LIBRARY` to an
 isolated test directory to keep the test separate from your Veka library.
 
 Use English for code, documentation and GitHub contributions. Name branches

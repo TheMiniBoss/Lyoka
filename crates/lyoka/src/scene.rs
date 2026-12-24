@@ -224,7 +224,7 @@ fn visit_expr(expr: &Expr, view: &str, scenes: &mut Vec<Scene>) -> Result<(), St
             .iter()
             .map(|arg| Ok((arg.label.clone(), literal(&arg.value)?)))
             .collect::<Result<Vec<_>, String>>()?;
-        lyoka_vk::preview_enabled(&options).map_err(|e| format!("{}: {e}", expr.span))?;
+        lyoka_vk::playback_rate(&options).map_err(|e| format!("{}: {e}", expr.span))?;
         let entries = match block {
             Some(body) => nodes(body)?,
             None => Vec::new(),

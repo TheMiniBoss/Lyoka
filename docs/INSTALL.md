@@ -24,42 +24,34 @@ show a different digest because it hashes the extracted files.
 2. Verify the author and plugin ID `theminiboss/lyoka`. Installing the same
    version replaces the installed copy. Keep your own scenes outside it.
 3. Activate Lyoka for the project and restart the editor. For manual project
-   configuration, add `{ id: "theminiboss/lyoka", version: "^0.2.0" }` to the
+   configuration, add `{ id: "theminiboss/lyoka", version: "^0.2.1" }` to the
    `plugins` list in the .veka manifest.
 4. Open the bundled Showroom project or copy its view into your project.
-   Select the App view and enable interaction in the preview. The initial
-   selection is Camera Main at [2, 1, 5]. If your project has a local
-   0.1.x copy, activate 0.2.0 and restart the editor.
+   Select the App view. Activate the new build and restart the editor
+   if Showroom still has a local copy of an earlier plugin.
 
-## Inline 3D preview
+## Native 3D view
 
-Open App.vk in Showroom, then press Play to animate the particles.
-Try Gallery.vk for a skinned model and Valley.vk for terrain and physics.
-Orbit turns the camera around the world Y axis. Zoom changes the field of
-view. Previous and Next inspect nodes in declaration order. Pause samples
-the nearest tenth of a second. Stop returns to time zero. Reset also
-restores the camera. Playback loops after 60 seconds.
-
-Use `use lyoka` at file scope for short names. A nested node inherits
-its enclosing node as parent. The qualified syntax remains supported.
-Enable controls with `Scene(preview: true)`. The flag also applies in
-exported apps. Remove it for an image-only scene. Controls never rewrite
-your source. Save changes in the .vk file to persist them.
+Open App.vk in Showroom for particles, Gallery.vk for a skinned model
+or Valley.vk for terrain and physics. The view displays just the scene.
+Use `Scene(autoplay: true, speed: 0.5)` for half speed or `Scene()` for
+a still image. Playback loops after 60 seconds of simulation. Speed
+defaults to 1 and ranges from 0 (paused) to 4. The legacy boolean
+`preview` has no effect.
 
 Native views use the compositor's BGRA8 textures on DirectX 12 or Metal.
 The viewport follows layout and display scale up to 4096 pixels per axis
 and 8,388,608 total pixels. For diagnostics set `LYOKA_CPU_PREVIEW=1`
-before launching Veka for the fixed 576 × 324 readback path with manual
-time steps. Both paths need a GPU.
+before launching Veka for the fixed 576 × 324 readback path at time zero. Both paths need a GPU.
 
 Keep assets inside the project. Paths use forward slashes relative to
 the declaring file. When Veka supplies no file directory, Lyoka falls
-back to LYOKA_ASSET_ROOT or the process working directory. Reload assets
+back to LYOKA_ASSET_ROOT or the process working directory. Reopen the project
 after changing textures, models or height maps.
 
 ## Find the CLI
 
-The package directory is `Plugins/theminiboss/lyoka/0.2.0` under the library.
+The package directory is `Plugins/theminiboss/lyoka/0.2.1` under the library.
 The default user library is `%LOCALAPPDATA%\Veka\Library` on Windows and
 `~/Library/Application Support/Veka/Library` on macOS. A custom `VEKA_LIBRARY`
 overrides that location. For a project install, use the project directory
@@ -68,7 +60,7 @@ as the library root.
 Windows PowerShell
 
 ```powershell
-$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.2.0'
+$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.2.1'
 & "$pkg/bin/lyoka.exe" --version
 & "$pkg/bin/lyoka.exe" check "$pkg/examples/Primitives.vk"
 & "$pkg/bin/lyoka.exe" render "$pkg/examples/Primitives.vk" preview.png
@@ -77,7 +69,7 @@ $pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.2.0
 macOS Terminal
 
 ```sh
-pkg="$HOME/Library/Application Support/Veka/Library/Plugins/theminiboss/lyoka/0.2.0"
+pkg="$HOME/Library/Application Support/Veka/Library/Plugins/theminiboss/lyoka/0.2.1"
 "$pkg/bin/lyoka" --version
 "$pkg/bin/lyoka" check "$pkg/examples/Primitives.vk"
 "$pkg/bin/lyoka" render "$pkg/examples/Primitives.vk" preview.png

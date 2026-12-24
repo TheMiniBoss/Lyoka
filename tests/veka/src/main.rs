@@ -42,8 +42,8 @@ fn main() {
     let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
     let (project, plugin) = if local {
         let project = root.join("examples/Showroom");
-        let plugin = project.join("Plugins/theminiboss/lyoka/0.2.0");
-        assert!(plugin.is_dir(), "Install Lyoka 0.2.0 into Showroom first");
+        let plugin = project.join("Plugins/theminiboss/lyoka/0.2.1");
+        assert!(plugin.is_dir(), "Install Lyoka 0.2.1 into Showroom first");
         (project, plugin)
     } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.
@@ -94,56 +94,23 @@ fn main() {
     let mut surface = Surface::new(program.view("App"));
     surface.resize(Size::new(800.0, 600.0), 1.0);
     surface.frame();
-    let texts = surface.texts();
-    println!("{texts:?}");
+    assert!(surface.rects_of("Button").is_empty());
     assert!(
-        texts
+        surface
+            .texts()
             .iter()
-            .any(|text| text.contains("Camera Main") && text.contains("[2.0, 1.0, 5.0]"))
+            .all(|s| s.contains("Rendering preview")),
+        "{:?}",
+        surface.texts()
     );
     if std::env::var_os("LYOKA_TEST_GPU").is_some() {
         if std::env::var_os("LYOKA_CPU_PREVIEW").is_none() {
             test_native(&mut surface, &project);
             return;
         }
-        let first = preview(&mut surface);
-        click(&mut surface, 0);
-        let rotated = preview(&mut surface);
-        assert!(first != rotated, "Orbit did not change the image");
-        click(&mut surface, 4);
-        assert!(
-            first == preview(&mut surface),
-            "Reset did not restore the camera"
-        );
-        click(&mut surface, 3);
-        assert!(
-            first != preview(&mut surface),
-            "Zoom did not change the image"
-        );
-        click(&mut surface, 4);
-        click(&mut surface, 6);
-        assert!(
-            first != preview(&mut surface),
-            "Time did not change the image"
-        );
-        click(&mut surface, 10);
-        assert!(
-            surface
-                .texts()
-                .iter()
-                .any(|s| s.contains("DirectionalLight Sun"))
-        );
-        println!("Verified RGBA preview, orbit, zoom, reset, time and selection.");
+        preview(&mut surface);
+        assert!(surface.rects_of("Button").is_empty());
     }
-}
-
-fn click(surface: &mut Surface, index: usize) {
-    use veka_ui::{InputEvent, PointerButton};
-    let position = surface.rects_of("Button")[index].center();
-    let button = PointerButton::Primary;
-    surface.handle(InputEvent::PointerDown { position, button });
-    surface.handle(InputEvent::PointerUp { position, button });
-    surface.frame();
 }
 
 fn preview(surface: &mut Surface) -> std::sync::Arc<[u8]> {
@@ -250,19 +217,8 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .unwrap()
         .write_image_data(&first)
         .unwrap();
-    click(surface, 0);
-    assert!(draw(surface, 0.1, 640, 360, 1.) != first, "orbit");
-    click(surface, 4);
-    assert!(draw(surface, 0.2, 640, 360, 1.) == first, "reset");
-    click(surface, 11);
-    draw(surface, 1., 640, 360, 1.);
     assert!(gpu_views::wants_frame(), "missing animation request");
     assert!(draw(surface, 1.3, 640, 360, 1.) != first, "animation");
-    click(surface, 11);
-    let paused = draw(surface, 1.4, 640, 360, 1.);
-    assert!(paused == draw(surface, 1.8, 640, 360, 1.), "pause");
-    click(surface, 12);
-    assert!(draw(surface, 2., 640, 360, 1.) == first, "stop");
     surface.resize(Size::new(940., 670.), 2.);
     draw(surface, 2.1, 1280, 720, 2.);
     draw(surface, 2.2, 700, 400, 1.);
@@ -279,7 +235,7 @@ fn test_native(surface: &mut Surface, project: &Path) {
         first != gallery_pixels,
         "second scene must have its own drawing"
     );
-    click(&mut second, 11);
+    assert!(second.rects_of("Button").is_empty());
     draw(&mut second, 3.2, 640, 360, 1.);
     let animated = draw(&mut second, 3.8, 640, 360, 1.);
     assert!(animated != gallery_pixels, "model animation");
@@ -295,5 +251,5 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .write_image_data(&animated)
         .unwrap();
     println!("Verified source-relative glTF, GLB and animation in Gallery.");
-    println!("Verified native GPU composition, orbit, play, pause, stop, resize and scale.");
+    println!("Verified native GPU composition, autoplay, resize and scale.");
 }

@@ -3,8 +3,8 @@
 The first seven steps provide the engine workspace, scene graph, .vk plugin,
 CLI, standalone MCP server, GPU preview and packaging. Windows x64 has been
 tested locally. Run the package workflow on macOS to validate Metal and the
-universal build. Step 8 now provides a native GPU view, playback, resize and
-inline controls. Dedicated editor panels and host-mode GPU views still
+universal build. Step 8 now provides a native GPU view, declarative playback
+and resize. Dedicated editor panels and host-mode GPU views still
 require [Veka extensions](VEKA_REQUIREMENTS.md).
 The following features work in the offscreen pipeline independently of step 8.
 
