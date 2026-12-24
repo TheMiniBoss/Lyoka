@@ -104,3 +104,21 @@ fn model_and_material_declarations_are_linked() {
         Ok(Some(built.entities[0]))
     );
 }
+
+#[test]
+fn native_playback_options() {
+    let play = (Some("autoplay".into()), Value::Bool(true));
+    let speed = |n| (Some("speed".into()), Value::Int(n));
+    assert_eq!(playback_rate(&[]), Ok(0.));
+    assert_eq!(
+        playback_rate(&[(Some("preview".into()), Value::Bool(true))]),
+        Ok(0.)
+    );
+    assert_eq!(playback_rate(std::slice::from_ref(&play)), Ok(1.));
+    assert_eq!(playback_rate(&[speed(4), play.clone()]), Ok(4.));
+    assert_eq!(playback_rate(&[play.clone(), speed(0)]), Ok(0.));
+    assert!(playback_rate(&[play.clone(), play]).is_err());
+    assert!(playback_rate(&[speed(-1)]).is_err());
+    assert!(playback_rate(&[speed(5)]).is_err());
+    assert!(playback_rate(&[(Some("autoplay".into()), Value::Int(1))]).is_err());
+}

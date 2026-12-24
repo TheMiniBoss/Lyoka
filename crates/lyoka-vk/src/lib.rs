@@ -2,13 +2,29 @@
 
 pub mod catalog;
 
-/// Preview controls are opt-in and do not change exported scene geometry.
-pub fn preview_enabled(args: &[(Option<String>, Value)]) -> Result<bool, String> {
-    match args {
-        [] => Ok(false),
-        [(Some(label), Value::Bool(enabled))] if label == "preview" => Ok(*enabled),
-        _ => Err("lyoka.Scene accepts only an optional boolean preview argument".into()),
+/// Native playback rate. Zero keeps a scene still without requesting frames.
+/// Older scenes may specify preview, which no longer adds any UI.
+pub fn playback_rate(args: &[(Option<String>, Value)]) -> Result<f32, String> {
+    let mut autoplay = false;
+    let mut speed = 1.0;
+    for (i, (key, value)) in args.iter().enumerate() {
+        if args[..i].iter().any(|(previous, _)| previous == key) {
+            return Err("duplicate lyoka.Scene argument".into());
+        }
+        match (key.as_deref(), value) {
+            (Some("preview"), Value::Bool(_)) => (),
+            (Some("preview"), _) => return Err("expected boolean preview".into()),
+            (Some("autoplay"), Value::Bool(on)) => autoplay = *on,
+            (Some("autoplay"), _) => return Err("expected boolean autoplay".into()),
+            (Some("speed"), v) => {
+                speed = number(v)
+                    .filter(|n| (0.0..=4.0).contains(n))
+                    .ok_or("expected speed between 0 and 4")?
+            }
+            _ => return Err("lyoka.Scene accepts preview, autoplay and speed".into()),
+        }
     }
+    Ok(if autoplay { speed } else { 0.0 })
 }
 #[cfg(test)]
 mod tests;

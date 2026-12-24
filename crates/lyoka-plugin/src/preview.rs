@@ -1,5 +1,5 @@
 //! One rendering thread per plugin, with bounded pending work and frame reuse.
-use lyoka::{Mat4, assets::Assets, render::Renderer, runtime, scene};
+use lyoka::{assets::Assets, render::Renderer, runtime, scene};
 use lyoka_vk::ChildView;
 use std::{
     collections::VecDeque,
@@ -17,14 +17,9 @@ pub struct Request {
     pub base: PathBuf,
     pub root: PathBuf,
     pub children: Vec<ChildView>,
-    pub angle: i64,
-    pub zoom: i64,
-    pub tick: i64,
-    pub revision: i64,
 }
 pub struct Snapshot {
     pub pixels: Vec<u8>,
-    pub positions: Vec<[f32; 3]>,
 }
 type Output = Result<Arc<Snapshot>, String>;
 type Entries = Arc<Mutex<VecDeque<(Request, Option<Output>)>>>;
@@ -33,19 +28,10 @@ type Entries = Arc<Mutex<VecDeque<(Request, Option<Output>)>>>;
 pub struct Engine {
     playback: runtime::Playback,
     renderer: Option<Renderer>,
-    revision: i64,
     resources: Option<(PathBuf, Assets)>,
 }
 impl Engine {
-    pub fn sample(
-        &mut self,
-        req: &Request,
-        time: f32,
-    ) -> Result<(lyoka::render::Frame, scene::Scene), String> {
-        if self.revision != req.revision {
-            self.resources = None;
-            self.revision = req.revision;
-        }
+    pub fn sample(&mut self, req: &Request, time: f32) -> Result<lyoka::render::Frame, String> {
         let scene = scene::from_views(&req.children)?;
         let base = &req.base;
         if self
@@ -57,16 +43,14 @@ impl Engine {
             self.resources = Some((req.root.clone(), Assets::new(&req.root)?));
         }
         let assets = &mut self.resources.as_mut().unwrap().1;
-        let (mut frame, sampled) = self
+        let (frame, _) = self
             .playback
             .sample(scene, base, assets, time)
             .map_err(|e| format!("{e} (asset root: {})", base.display()))?;
-        frame.camera = Mat4::from_rotation_y((req.angle as f32).to_radians()) * frame.camera;
-        frame.fov = (frame.fov * 0.9f32.powi(req.zoom as i32)).clamp(0.01, 3.13);
-        Ok((frame, sampled))
+        Ok(frame)
     }
     fn draw(&mut self, req: &Request) -> Output {
-        let (frame, sampled) = self.sample(req, req.tick as f32 * 0.1)?;
+        let frame = self.sample(req, 0.)?;
         if self.renderer.is_none() {
             self.renderer = Some(Renderer::new()?);
         }
@@ -75,12 +59,7 @@ impl Engine {
             .as_ref()
             .unwrap()
             .rgba(&frame, WIDTH, HEIGHT)?;
-        let positions = sampled
-            .nodes
-            .iter()
-            .map(|n| n.world.w_axis.truncate().to_array())
-            .collect();
-        Ok(Arc::new(Snapshot { pixels, positions }))
+        Ok(Arc::new(Snapshot { pixels }))
     }
 }
 

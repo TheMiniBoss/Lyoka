@@ -1,7 +1,7 @@
 use lyoka
 
 view Valley {
-    Scene(preview: true) {
+    Scene(autoplay: true) {
         Camera("Lookout", position: [0, 3.8, 8], rotation: [-17, 0, 0], fieldOfView: 42)
         Environment("Sky", sky: "#B3D7FA", fog: 0.027, exposure: 1.1, bloom: 0.35, vignette: 0.25)
         DirectionalLight("Sun", rotation: [-36, -52, 0], intensity: 62000, shadows: true)

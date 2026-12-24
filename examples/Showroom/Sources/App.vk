@@ -1,7 +1,7 @@
 use lyoka
 
 view App {
-    Scene(preview: true) {
+    Scene(autoplay: true) {
         Entity("Rig", position: [2, 0, 0]) {
             Camera("Main", position: [0, 1, 5], rotation: [-9, 21, 0], fieldOfView: 60)
         }

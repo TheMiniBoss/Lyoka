@@ -1,19 +1,13 @@
 # Veka requirements for Lyoka
 
-## Lyoka 0.2.0 on 2026-12-18
+## Lyoka 0.2.1
 
-The plugin and test host pin [Veka 0.52.0, ABI 1.4](https://github.com/TheMiniBoss/Veka/blob/01dece839f4d8c3b7afa06a8a96a64963bd1ccd0/Docs/PLUGINS.md).
-The migration resolves short names, nested declarations, resource paths
-and native view presentation. The manifest declares the macOS CLI as an
-executable. The Windows test loads Lyoka's DLL into Veka, renders through
-the DX12 compositor and checks orbit, playback, resize and scale. The
-plugin's queue and Veka's queue share a device and use GPU fences. Only
-the test reads the final composed image back for pixel assertions.
+The plugin and test host pin [Veka 0.113.13, ABI 1.5](https://github.com/TheMiniBoss/Veka/blob/09e9e19809dd05ea526ad85fa8bdfda7b5fc6af8/Docs/PLUGINS.md).
+Editor panels use the SDK document, selection and grouped edit APIs.
+The runtime scene remains a standalone GPU view with a readback fallback.
 
 ### Remaining requests for the Veka team
 
-- Expose editor panels, selection, document edits and undo support to
-  activated plugins. Current controls are part of the rendered view.
 - Support GPU views in embedded host mode for Unreal and Unity. The native
   window API is sufficient for the current desktop renderer.
 - Expose a supported plugin tool registration path in the Veka MCP server.

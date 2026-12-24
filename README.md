@@ -6,7 +6,7 @@ Lyoka is a Rust 3D engine for Windows and macOS, designed for distribution as a
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.0 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.1 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
@@ -109,10 +109,29 @@ Reparenting preserves local coordinates, so world coordinates may change.
 Pass `None` to detach. Removing a parent makes its direct children roots
 and keeps their subtrees intact. Cycles and foreign handles are rejected.
 
+## Veka Editor
+
+Activate Lyoka for this project and restart Veka Editor to load the native
+plugin. Open a file with `use lyoka` or qualified calls such as `lyoka.Scene`.
+The two cube tabs are editor-only. They never add buttons to the viewport
+or to the exported application.
+
+- **Lyoka Scene** in the left sidebar lists declarations in source order.
+  Indentation follows nesting. Select a row to jump to its code.
+- **Lyoka Properties** on the right follows the selection in the file.
+  Select a scene to set autoplay or choose half, normal or double speed.
+  Select a node to adjust position and scale by 0.25 or rotation by 5°
+  on each axis. Explicit parents and component properties are shown as
+  written. Computed values stay read-only.
+
+Each adjustment edits the open source document in one undo step. Save
+the file to keep it. Deactivate the plugin in Add-ons and plugins to
+hide its tabs. Restart when prompted to unload the native library.
+
 ## Veka scenes
 
 See the [Showroom example](examples/Showroom/Sources/App.vk). The plugin
-uses Veka 0.52.0 and ABI 1.4. Short names require `use lyoka` at file
+targets Veka 0.113.13 and plugin ABI 1.5. Short names require `use lyoka` at file
 scope. Qualified calls still work. Give every node a unique, nonempty
 name. Nest children under their parent or set `parent: "Rig"` explicitly,
 including forward references. Conflicting parents and cycles are errors.
@@ -121,7 +140,7 @@ including forward references. Conflicting parents and cycles are errors.
 use lyoka
 
 view Studio {
-    Scene(preview: true) {
+    Scene(autoplay: true) {
         Entity("Rig") {
             Camera("Eye", position: [0, 1, 5])
         }
@@ -155,16 +174,19 @@ The Rust API uses radians. The initial local transform is the identity.
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
-Veka provides the source directory and project root. Preview controls
-include orbit, zoom, node inspection, asset reload and playback. Play advances
-the simulation at 120 Hz and loops after 60 seconds. Remove `preview: true`
-to hide controls in exported views. Changes to the camera are temporary.
+Veka supplies the source directory and project root. The native viewport
+fills the available space without buttons or inspector rows. Use
+`Scene(autoplay: true, speed: 0.5)` for half-speed playback in Veka.
+Playback defaults to off, speed defaults to 1 and accepts 0 through 4.
+Zero pauses the clock. Playback loops after 60 simulation seconds.
+The legacy boolean `preview` is accepted and ignored. CLI and MCP renders
+continue to sample the requested time independently of playback.
 
 The final pass writes sRGB-encoded BGRA8 directly into the compositor texture.
 Metal uses Veka's command queue. On D3D12, wgpu 30 creates its own direct
 queue on the same device. GPU fence signals and waits order the two queues.
 The native handoff has no pixel readback. Set `LYOKA_CPU_PREVIEW=1` for the
-fixed-size RGBA preview with manual time stepping.
+fixed-size RGBA preview at time zero.
 
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,
 validation and MCP component descriptions.
@@ -263,9 +285,9 @@ cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/vek
 ```
 
 The last command stages the example and the native plugin in
-`target/veka-test/Showroom`, loads the library with Veka and checks the
-camera's world position in a headless UI frame. Set `LYOKA_TEST_GPU=1`
-to verify Veka's image draw command and simulate clicks on the controls. Set `VEKA_LIBRARY` to an
+`target/veka-test/Showroom`, loads the library with Veka and checks that
+the scene has no buttons. Set `LYOKA_TEST_GPU=1` to check animation,
+resizing and scale, or also set `LYOKA_CPU_PREVIEW=1` for image readback. Set `VEKA_LIBRARY` to an
 isolated test directory to keep the test separate from your Veka library.
 
 Use English for code, documentation and GitHub contributions. Name branches
