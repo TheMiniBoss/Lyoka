@@ -83,6 +83,10 @@ fn main() {
     }
     let path = project.join("Sources/App.vk");
     veka::install_plugin_views();
+    // Exercise editor registration in the staged debug host only. Packaged
+    // and local runs still test the plugin as an ordinary application.
+    let editor = std::env::args_os().nth(1).is_none();
+    plugins::set_editor(editor);
     let program = App::new().window_vk_program(WindowDesc::new("App"), path, "App");
     assert!(program.errors().is_empty(), "{:?}", program.errors());
     assert!(
@@ -91,6 +95,9 @@ fn main() {
             .any(|loaded| loaded.prefix == "lyoka"
                 && loaded.dir.canonicalize().unwrap() == plugin.canonicalize().unwrap())
     );
+    if editor {
+        test_panels(&project);
+    }
     let mut surface = Surface::new(program.view("App"));
     surface.resize(Size::new(800.0, 600.0), 1.0);
     surface.frame();
@@ -252,4 +259,77 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .unwrap();
     println!("Verified source-relative glTF, GLB and animation in Gallery.");
     println!("Verified native GPU composition, autoplay, resize and scale.");
+}
+
+fn test_panels(project: &Path) {
+    use veka_ui::{InputEvent, PointerButton};
+
+    assert!(plugins::panels_for("view Doc { Text(\"Hello\") }").is_empty());
+    assert_eq!(
+        plugins::panels_for("use lyoka\nview Doc { Scene {} }").len(),
+        2
+    );
+    let path = project.join("Sources/PanelTest.vk");
+    std::fs::write(
+        &path,
+        r#"view PanelTest {
+    @State var code = "view Doc {\n    lyoka.Scene {\n        lyoka.Cube(\"Box\")\n    }\n}\n"
+    @State var selection = [15, 15]
+    VStack {
+        TextEditor(text: $code)
+            .windowUndo()
+            .editorDocument(text: $code, selection: $selection, path: "Doc.vk", project: "")
+            .frame(height: 80)
+        HStack {
+            PluginView(name: "lyoka.Hierarchy").frame(width: 260, height: 480)
+            PluginView(name: "lyoka.Inspector").frame(width: 300, height: 480)
+        }
+    }
+}
+"#,
+    )
+    .unwrap();
+    let program = App::new().window_vk_program(WindowDesc::new("PanelTest"), path, "PanelTest");
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut surface = Surface::new(program.view("PanelTest"));
+    surface.resize(Size::new(700., 650.), 1.);
+    surface.frame();
+    let click = |surface: &mut Surface, title: &str| {
+        let position = surface
+            .rects_of("Text")
+            .into_iter()
+            .zip(surface.texts())
+            .find(|(_, text)| text.trim() == title)
+            .unwrap_or_else(|| panic!("Missing {title}: {:?}", surface.texts()))
+            .0
+            .center();
+        let button = PointerButton::Primary;
+        for event in [
+            InputEvent::PointerMoved { position },
+            InputEvent::PointerDown { position, button },
+            InputEvent::PointerUp { position, button },
+        ] {
+            surface.handle(event);
+            surface.frame();
+        }
+    };
+    click(&mut surface, "Enable autoplay");
+    assert!(surface.texts().iter().any(|s| s == "Autoplay · true"));
+    surface.handle(InputEvent::Key {
+        key: KeyEquivalent::Character('z'),
+        modifiers: if cfg!(target_os = "macos") {
+            Modifiers::META
+        } else {
+            Modifiers::CONTROL
+        },
+        pressed: true,
+        repeat: false,
+    });
+    surface.frame();
+    surface.frame();
+    assert!(surface.texts().iter().any(|s| s == "Autoplay · false"));
+    click(&mut surface, "Box · Cube");
+    assert!(surface.texts().iter().any(|s| s == "position"));
+    click(&mut surface, "+");
+    assert!(surface.texts().iter().any(|s| s == "X  0.25"));
 }

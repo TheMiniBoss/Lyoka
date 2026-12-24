@@ -2,8 +2,8 @@
 
 Lyoka is a native Veka runtime plugin with a companion command-line tool.
 The same executable serves MCP clients. The plugin requires Veka plugin ABI
-1.4 and Veka 0.52.0 or later for short names. The tested Veka revision
-is 01dece839f4d8c3b7afa06a8a96a64963bd1ccd0. A 0.46 editor cannot load this build.
+1.5 for editor panels. This build targets Veka 0.113.13 at revision
+09e9e19809dd05ea526ad85fa8bdfda7b5fc6af8. Earlier ABI 1.4 hosts cannot load it.
 
 ## Choose and verify a package
 
@@ -29,6 +29,10 @@ show a different digest because it hashes the extracted files.
 4. Open the bundled Showroom project or copy its view into your project.
    Select the App view. Activate the new build and restart the editor
    if Showroom still has a local copy of an earlier plugin.
+
+Open a Lyoka source file to display the cube tabs. Use Lyoka Scene on the
+left to select a declaration and Lyoka Properties on the right to edit it.
+Use Undo to revert an adjustment. These panels belong to the editor only.
 
 ## Native 3D view
 

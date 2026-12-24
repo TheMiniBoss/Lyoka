@@ -109,10 +109,29 @@ Reparenting preserves local coordinates, so world coordinates may change.
 Pass `None` to detach. Removing a parent makes its direct children roots
 and keeps their subtrees intact. Cycles and foreign handles are rejected.
 
+## Veka Editor
+
+Activate Lyoka for this project and restart Veka Editor to load the native
+plugin. Open a file with `use lyoka` or qualified calls such as `lyoka.Scene`.
+The two cube tabs are editor-only. They never add buttons to the viewport
+or to the exported application.
+
+- **Lyoka Scene** in the left sidebar lists declarations in source order.
+  Indentation follows nesting. Select a row to jump to its code.
+- **Lyoka Properties** on the right follows the selection in the file.
+  Select a scene to set autoplay or choose half, normal or double speed.
+  Select a node to adjust position and scale by 0.25 or rotation by 5°
+  on each axis. Explicit parents and component properties are shown as
+  written. Computed values stay read-only.
+
+Each adjustment edits the open source document in one undo step. Save
+the file to keep it. Deactivate the plugin in Add-ons and plugins to
+hide its tabs. Restart when prompted to unload the native library.
+
 ## Veka scenes
 
 See the [Showroom example](examples/Showroom/Sources/App.vk). The plugin
-uses Veka 0.52.0 and ABI 1.4. Short names require `use lyoka` at file
+targets Veka 0.113.13 and plugin ABI 1.5. Short names require `use lyoka` at file
 scope. Qualified calls still work. Give every node a unique, nonempty
 name. Nest children under their parent or set `parent: "Rig"` explicitly,
 including forward references. Conflicting parents and cycles are errors.

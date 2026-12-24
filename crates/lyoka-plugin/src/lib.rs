@@ -1,7 +1,10 @@
 //! Native Veka scene views with a readback fallback.
 mod bridge;
+mod editor;
+#[cfg(any(windows, target_os = "macos"))]
 mod native;
 mod preview;
+#[cfg(any(windows, target_os = "macos"))]
 mod viewport;
 
 use lyoka_vk::{catalog::COMPONENTS, playback_rate};
@@ -18,6 +21,10 @@ fn init(plugin: &mut Plugin) -> Result<(), String> {
             Err("expected a child of lyoka.Scene".into())
         })?;
     }
+    if veka_plugin::editor::is_editor() {
+        plugin.view("Hierarchy", editor::hierarchy)?;
+        plugin.view("Inspector", editor::inspector)?;
+    }
     Ok(())
 }
 veka_plugin::veka_plugin!(init);
@@ -28,6 +35,8 @@ fn scene_view(
     refresh: &veka_plugin::Refresher,
 ) -> Result<Element, String> {
     let rate = playback_rate(call.args())?;
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = rate;
     let children = call
         .child_views()
         .into_iter()
@@ -48,6 +57,7 @@ fn scene_view(
         root,
         children,
     };
+    #[cfg(any(windows, target_os = "macos"))]
     if std::env::var_os("LYOKA_CPU_PREVIEW").is_none() {
         use std::sync::atomic::{AtomicI64, Ordering};
         static NEXT: AtomicI64 = AtomicI64::new(1);
