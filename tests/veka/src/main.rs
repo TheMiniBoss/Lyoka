@@ -250,18 +250,6 @@ fn test_native(surface: &mut Surface, project: &Path) {
             Rect::new(0., 0., 1., 1.),
             1.,
         );
-        // The scene is drawn on another thread: this asks for the picture of this size and this time, then
-        // shows the last one that came.
-        for _ in 0..3 {
-            gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
-            for _ in 0..2000 {
-                if gpu_views::wants_frame() {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-        }
-        gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
@@ -276,18 +264,26 @@ fn test_native(surface: &mut Surface, project: &Path) {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        painter.draw(
-            &gpu.device,
-            &gpu.queue,
-            &scene,
-            FrameInfo {
-                width,
-                height,
-                scale,
-            },
-            &target.create_view(&Default::default()),
-        );
-        let pixels = read_back(&gpu, &target, width, height);
+        let view = target.create_view(&Default::default());
+        let info = FrameInfo {
+            width,
+            height,
+            scale,
+        };
+        // The scene is drawn on another thread, which first compiles its shaders: wait for a picture, then
+        // for the one of this size and this time.
+        let mut pixels = Vec::new();
+        let mut left = 400;
+        while left > 0 {
+            gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
+            painter.draw(&gpu.device, &gpu.queue, &scene, info, &view);
+            pixels = read_back(&gpu, &target, width, height);
+            if left > 10 && pixels.chunks_exact(4).any(|p| p != &pixels[..4]) {
+                left = 10;
+            }
+            left -= 1;
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         assert!(
             pixels.chunks_exact(4).any(|p| p != &pixels[..4]),
             "flat image at {time}"
