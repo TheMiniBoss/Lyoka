@@ -20,4 +20,7 @@ becomes the official plugin `veka/lyoka` (author Veka) in 0.2.2, and Veka ships
 its published release. The code stays here. Veka reads the former id as the new
 one (Veka branch feature/lyoka-bundled). Not merged and not released: the user
 decides. Merge Veka first. Merging here publishes 0.2.2, because
-scripts/package.ps1 changes.
+scripts/package.ps1 changes. The editor
+panels were rewritten with Veka's own controls (`crates/lyoka-plugin/src/ui.rs`
+and `editor.rs`). Their texts stay in English here: Veka Editor translates them
+from its own catalogue, so a new text also needs a line there.

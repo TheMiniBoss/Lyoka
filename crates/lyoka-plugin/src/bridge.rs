@@ -40,14 +40,3 @@ pub fn placeholder(text: &str) -> Result<Element, String> {
     // SAFETY: The modifier consumes this owned text and returns a new element.
     Element::text(text).map(|p| unsafe { (api.frame)(p, WIDTH as f32, HEIGHT as f32) })
 }
-
-/// A long scene should scroll inside the sidebar, independently of the canvas.
-pub fn panel(rows: Vec<Element>) -> Result<Element, String> {
-    let api = veka();
-    let content = Element::vstack(6., rows);
-    if !api.has(offset_of!(VekaApi, scroll_view)) {
-        return Ok(content);
-    }
-    // SAFETY: scroll_view consumes the owned stack and returns an owned view.
-    content.map(|p| unsafe { (api.scroll_view)(veka_plugin::veka::VEKA_SCROLL_VERTICAL, p) })
-}

@@ -4,6 +4,7 @@ mod editor;
 #[cfg(any(windows, target_os = "macos"))]
 mod native;
 mod preview;
+mod ui;
 #[cfg(any(windows, target_os = "macos"))]
 mod viewport;
 

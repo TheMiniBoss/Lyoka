@@ -120,7 +120,7 @@ or to the exported application.
 - **Lyoka Scene** in the left sidebar lists declarations in source order.
   Indentation follows nesting. Select a row to jump to its code.
 - **Lyoka Properties** on the right follows the selection in the file.
-  Select a scene to set autoplay or choose half, normal or double speed.
+  Select a scene to turn autoplay on or choose half, normal or double speed.
   Select a node to adjust position and scale by 0.25 or rotation by 5°
   on each axis. Explicit parents and component properties are shown as
   written. Computed values stay read-only.
