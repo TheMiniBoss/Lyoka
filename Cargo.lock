@@ -1126,6 +1126,7 @@ name = "lyoka-vk"
 version = "0.2.3"
 dependencies = [
  "lyoka-core",
+ "veka-lang",
  "veka-plugin",
 ]
 

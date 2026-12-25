@@ -15,6 +15,124 @@
     views: ["Scene", "Entity", "Camera", "Model", "Material", "Cube", "Sphere", "Plane",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
             "Landscape", "RigidBody", "Particles"],
+    // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
+    signatures: {
+        Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4" } },
+        Entity: {
+            doc: "A named group that others follow with parent.",
+            params: {
+                parent: "text", position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Camera: {
+            doc: "The point of view of the scene.",
+            params: {
+                fieldOfView: "degrees, 0 to 180", parent: "text", position: "[x, y, z]",
+                rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Model: {
+            doc: "A glTF model from a file.",
+            params: {
+                source: "text", animation: "text", speed: "0 or more", parent: "text",
+                position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Material: {
+            doc: "The surface of the entity named by parent.",
+            params: {
+                color: "#RRGGBB", metallic: "0 to 1", roughness: "0 to 1", texture: "text",
+                metallicRoughnessTexture: "text", normalTexture: "text", parent: "text",
+                position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Cube: {
+            doc: "A cube, one unit wide.",
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Sphere: {
+            doc: "A sphere, one unit wide.",
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Plane: {
+            doc: "A flat square, one unit wide.",
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        DirectionalLight: {
+            doc: "Light from far away, like the sun.",
+            params: {
+                temperature: "more than 0", intensity: "0 or more", shadows: "true or false",
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        PointLight: {
+            doc: "Light in every direction from a point.",
+            params: {
+                temperature: "more than 0", range: "more than 0", intensity: "0 or more",
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        SpotLight: {
+            doc: "A cone of light.",
+            params: {
+                temperature: "more than 0", range: "more than 0", intensity: "0 or more",
+                color: "#RRGGBB", angle: "degrees, 0 to 180", parent: "text", position: "[x, y, z]",
+                rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        AreaLight: {
+            doc: "Light from a rectangle.",
+            params: {
+                range: "more than 0", intensity: "0 or more", color: "#RRGGBB",
+                temperature: "more than 0", size: "[width, height]", parent: "text",
+                position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Environment: {
+            doc: "Sky, image lighting and camera effects.",
+            params: {
+                sky: "#RRGGBB", hdr: "text", exposure: "0 or more", bloom: "0 to 1", vignette: "0 to 1",
+                fog: "0 or more", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Landscape: {
+            doc: "Terrain from a heightmap.",
+            params: {
+                size: "[width, depth]", heightmap: "text", color: "#RRGGBB", texture: "text",
+                height: "0 or more", resolution: "whole number, 2 to 256",
+                vegetation: "whole number, 0 to 4096", parent: "text", position: "[x, y, z]",
+                rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        RigidBody: {
+            doc: "Physics for the entity named by parent.",
+            params: {
+                dynamic: "true or false", mass: "more than 0", velocity: "[x, y, z]",
+                restitution: "0 to 1", friction: "0 or more", parent: "text", position: "[x, y, z]",
+                rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Particles: {
+            doc: "A stream of particles.",
+            params: {
+                count: "whole number, 0 to 4096", speed: "0 or more", lifetime: "more than 0",
+                radius: "more than 0", color: "#RRGGBB", parent: "text", position: "[x, y, z]",
+                rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+    },
     editor: {
         panels: [
             { id: "scene", title: "Lyoka Scene", place: "left", view: "Hierarchy" },
