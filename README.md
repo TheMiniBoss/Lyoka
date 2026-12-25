@@ -7,7 +7,7 @@ an official plugin, `veka/lyoka`: Veka ships the releases of this repository.
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.2 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.3 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
@@ -183,10 +183,12 @@ Zero pauses the clock. Playback loops after 60 simulation seconds.
 The legacy boolean `preview` is accepted and ignored. CLI and MCP renders
 continue to sample the requested time independently of playback.
 
-The final pass writes sRGB-encoded BGRA8 directly into the compositor texture.
-Metal uses Veka's command queue. On D3D12, wgpu 30 creates its own direct
-queue on the same device. GPU fence signals and waits order the two queues.
-The native handoff has no pixel readback. Set `LYOKA_CPU_PREVIEW=1` for the
+Scenes load and render on a thread of their own, with their own queue on the
+device of the window, so Veka stays responsive. The interface shows the last
+complete picture and asks for the next one. While the code is incomplete, the
+last picture stays with the error over it. On D3D12, fences order the short
+copy to the compositor texture with Veka's queue. Metal uses Veka's queue.
+There is no pixel readback. Set `LYOKA_CPU_PREVIEW=1` for the
 fixed-size RGBA preview at time zero.
 
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,

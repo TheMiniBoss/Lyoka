@@ -42,8 +42,8 @@ fn main() {
     let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
     let (project, plugin) = if local {
         let project = root.join("examples/Showroom");
-        let plugin = project.join("Plugins/veka/lyoka/0.2.2");
-        assert!(plugin.is_dir(), "Install Lyoka 0.2.2 into Showroom first");
+        let plugin = project.join("Plugins/veka/lyoka/0.2.3");
+        assert!(plugin.is_dir(), "Install Lyoka 0.2.3 into Showroom first");
         (project, plugin)
     } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.
@@ -112,6 +112,7 @@ fn main() {
     );
     if std::env::var_os("LYOKA_TEST_GPU").is_some() {
         if std::env::var_os("LYOKA_CPU_PREVIEW").is_none() {
+            test_typing(&project);
             test_native(&mut surface, &project);
             return;
         }
@@ -149,6 +150,76 @@ fn preview(surface: &mut Surface) -> std::sync::Arc<[u8]> {
     panic!("No preview image: {:?}", surface.texts());
 }
 
+/// Types a node in a scene, one character at a time, and measures how long each one keeps the
+/// thread of the interface busy: most of them leave a code or a scene that is not complete yet.
+fn test_typing(project: &Path) {
+    use std::time::{Duration, Instant};
+    use veka_render_wgpu::{Gpu, Painter, gpu_views};
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12 | wgpu::Backends::METAL,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let gpu = pollster::block_on(Gpu::new(instance, None)).unwrap();
+    let mut painter = Painter::new(&gpu.device, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let path = project.join("Sources/Typing.vk");
+    let source = |node: &str| {
+        format!(
+            "use lyoka\n\nview Typing {{\n    Scene {{\n        Camera(\"Eye\", position: [0, 0, 5])\n        \
+             Cube(\"Box\")\n        {node}\n    }}\n}}\n"
+        )
+    };
+    std::fs::write(&path, source("")).unwrap();
+    let program = App::new().window_vk_program(WindowDesc::new("Typing"), path, "Typing");
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut surface = Surface::new(program.view("Typing"));
+    surface.resize(Size::new(640., 360.), 1.);
+    let mut time = 0.;
+    let mut step = |surface: &mut Surface| {
+        time += 1. / 60.;
+        let start = Instant::now();
+        surface.refresh();
+        let list = surface.frame();
+        let shown = list.commands.iter().any(
+            |cmd| matches!(cmd, veka_graphics::DrawCommand::Image { image, .. } if image.external),
+        );
+        gpu_views::prepare(&gpu, &mut painter, 2, list, 1., time);
+        (start.elapsed(), shown)
+    };
+    let (opening, _) = step(&mut surface);
+    // Time to load, as a person who reads the code before typing.
+    for _ in 0..200 {
+        step(&mut surface);
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    let node = "Sphere(\"Ball\", position: [1, 0, 0], color: \"#FF8000\")";
+    let mut spent = Vec::new();
+    let mut hidden = Vec::new();
+    for end in 1..=node.len() {
+        let start = Instant::now();
+        // A code with errors keeps the last one, as the preview of the editor does.
+        let _ = program.reload(&source(&node[..end]));
+        let reload = start.elapsed();
+        let (frame, shown) = step(&mut surface);
+        spent.push((reload + frame, end));
+        if !shown {
+            hidden.push(&node[..end]);
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    spent.sort();
+    let (worst, at) = spent[spent.len() - 1];
+    println!(
+        "Typing: opening {opening:?}, median {:?}, worst {worst:?} after `{}`. Without a scene: {hidden:?}",
+        spent[spent.len() / 2].0,
+        &node[..at],
+    );
+    let limit = Duration::from_millis(100);
+    assert!(opening < limit, "opening a scene blocks the interface");
+    assert!(worst < limit, "typing blocks the interface");
+    assert!(hidden.is_empty(), "the scene goes away while typing");
+}
+
 fn test_native(surface: &mut Surface, project: &Path) {
     use veka_render_wgpu::{FrameInfo, Gpu, Painter, gpu_views, read_back};
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -179,7 +250,6 @@ fn test_native(surface: &mut Surface, project: &Path) {
             Rect::new(0., 0., 1., 1.),
             1.,
         );
-        gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
@@ -194,18 +264,26 @@ fn test_native(surface: &mut Surface, project: &Path) {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        painter.draw(
-            &gpu.device,
-            &gpu.queue,
-            &scene,
-            FrameInfo {
-                width,
-                height,
-                scale,
-            },
-            &target.create_view(&Default::default()),
-        );
-        let pixels = read_back(&gpu, &target, width, height);
+        let view = target.create_view(&Default::default());
+        let info = FrameInfo {
+            width,
+            height,
+            scale,
+        };
+        // The scene is drawn on another thread, which first compiles its shaders: wait for a picture, then
+        // for the one of this size and this time.
+        let mut pixels = Vec::new();
+        let mut left = 400;
+        while left > 0 {
+            gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
+            painter.draw(&gpu.device, &gpu.queue, &scene, info, &view);
+            pixels = read_back(&gpu, &target, width, height);
+            if left > 10 && pixels.chunks_exact(4).any(|p| p != &pixels[..4]) {
+                left = 10;
+            }
+            left -= 1;
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         assert!(
             pixels.chunks_exact(4).any(|p| p != &pixels[..4]),
             "flat image at {time}"
@@ -224,7 +302,6 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .unwrap()
         .write_image_data(&first)
         .unwrap();
-    assert!(gpu_views::wants_frame(), "missing animation request");
     assert!(draw(surface, 1.3, 640, 360, 1.) != first, "animation");
     surface.resize(Size::new(940., 670.), 2.);
     draw(surface, 2.1, 1280, 720, 2.);

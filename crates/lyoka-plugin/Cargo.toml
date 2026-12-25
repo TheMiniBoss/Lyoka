@@ -13,11 +13,11 @@ lyoka = { path = "../lyoka" }
 veka-plugin.workspace = true
 lyoka-vk.workspace = true
 
-wgpu = { version = "30", default-features = false, features = ["std","dx12","metal"] }
+wgpu = { version = "30", default-features = false, features = ["std","wgsl","dx12","metal"] }
 pollster = "1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Graphics_Direct3D12"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Direct3D12","Win32_Graphics_Dxgi_Common"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

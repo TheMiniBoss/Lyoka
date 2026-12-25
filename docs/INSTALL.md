@@ -61,7 +61,7 @@ after changing textures, models or height maps.
 
 ## Find the CLI
 
-The package directory is `Plugins/veka/lyoka/0.2.2` under the library.
+The package directory is `Plugins/veka/lyoka/0.2.3` under the library.
 The default user library is `%LOCALAPPDATA%\Veka\Library` on Windows and
 `~/Library/Application Support/Veka/Library` on macOS. A custom `VEKA_LIBRARY`
 overrides that location. For a project install, use the project directory
@@ -70,7 +70,7 @@ as the library root.
 Windows PowerShell
 
 ```powershell
-$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/veka/lyoka/0.2.2'
+$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/veka/lyoka/0.2.3'
 & "$pkg/bin/lyoka.exe" --version
 & "$pkg/bin/lyoka.exe" check "$pkg/examples/Primitives.vk"
 & "$pkg/bin/lyoka.exe" render "$pkg/examples/Primitives.vk" preview.png
@@ -79,7 +79,7 @@ $pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/veka/lyoka/0.2.2'
 macOS Terminal
 
 ```sh
-pkg="$HOME/Library/Application Support/Veka/Library/Plugins/veka/lyoka/0.2.2"
+pkg="$HOME/Library/Application Support/Veka/Library/Plugins/veka/lyoka/0.2.3"
 "$pkg/bin/lyoka" --version
 "$pkg/bin/lyoka" check "$pkg/examples/Primitives.vk"
 "$pkg/bin/lyoka" render "$pkg/examples/Primitives.vk" preview.png

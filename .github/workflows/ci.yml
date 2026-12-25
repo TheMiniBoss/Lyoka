@@ -44,3 +44,4 @@ jobs:
       - run: cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/veka-test
         env:
           VEKA_LIBRARY: ${{ github.workspace }}/target/veka-test/library
+          LYOKA_TEST_GPU: "1"
