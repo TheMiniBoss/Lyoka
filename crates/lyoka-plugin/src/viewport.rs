@@ -110,9 +110,8 @@ impl State {
 
 /// The scene, with what it waits for or what is wrong over its last picture.
 fn layers(scene: Element, over: Option<Element>) -> Result<Element, String> {
-    let layout = vec![("alignment", Arg::Name("topLeading"))];
     let layers = std::iter::once(scene).chain(over).collect();
-    element(c"ZStack", layout, layers)
+    element(c"ZStack", vec![], layers)
 }
 
 fn message(error: &str) -> Result<Element, String> {
@@ -122,7 +121,14 @@ fn message(error: &str) -> Result<Element, String> {
         vec![("style", Arg::Name("footnote"))],
     )?;
     let text = text.design_token("padding", "all", "small")?;
-    modify(text, c"background", vec![("paint", Arg::Token("Surface"))])
+    let text = modify(text, c"background", vec![("paint", Arg::Token("Surface"))])?;
+    // At the top leading corner of the scene.
+    let place = vec![
+        ("maxWidth", Arg::Number(f64::INFINITY)),
+        ("maxHeight", Arg::Number(f64::INFINITY)),
+        ("alignment", Arg::Name("topLeading")),
+    ];
+    modify(text, c"frame", place)
 }
 
 /// The view of a scene. While its code is not right (`request` has the reason), the last picture stays.
