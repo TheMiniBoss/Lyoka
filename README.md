@@ -1,12 +1,13 @@
 # Lyoka
 
 Lyoka is a Rust 3D engine for Windows and macOS, designed for distribution as a
-[Veka](https://github.com/TheMiniBoss/Veka) runtime plugin (`.vkplugin`).
+[Veka](https://github.com/TheMiniBoss/Veka) runtime plugin (`.vkplugin`). It is
+an official plugin, `veka/lyoka`: Veka ships the releases of this repository.
 
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.1 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.2 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)
@@ -119,7 +120,7 @@ or to the exported application.
 - **Lyoka Scene** in the left sidebar lists declarations in source order.
   Indentation follows nesting. Select a row to jump to its code.
 - **Lyoka Properties** on the right follows the selection in the file.
-  Select a scene to set autoplay or choose half, normal or double speed.
+  Select a scene to turn autoplay on or choose half, normal or double speed.
   Select a node to adjust position and scale by 0.25 or rotation by 5°
   on each axis. Explicit parents and component properties are shown as
   written. Computed values stay read-only.

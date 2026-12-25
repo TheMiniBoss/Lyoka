@@ -99,7 +99,7 @@ function Test-LyokaPackage([string] $Path) {
     try {
         $env:VEKA_LIBRARY = Join-Path $test 'Library'
         cargo run --locked --manifest-path tests/veka/Cargo.toml --target-dir target/veka-test -- $Path
-        $installed = Join-Path $env:VEKA_LIBRARY "Plugins/theminiboss/lyoka/$version"
+        $installed = Join-Path $env:VEKA_LIBRARY "Plugins/veka/lyoka/$version"
         $cli = Join-Path $installed "bin/$($files[$platform][1])"
         if ($IsMacOS) {
             test -x $cli

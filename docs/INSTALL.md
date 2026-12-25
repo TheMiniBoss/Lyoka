@@ -5,6 +5,12 @@ The same executable serves MCP clients. The plugin requires Veka plugin ABI
 1.5 for editor panels. This build targets Veka 0.113.13 at revision
 09e9e19809dd05ea526ad85fa8bdfda7b5fc6af8. Earlier ABI 1.4 hosts cannot load it.
 
+Lyoka ships with Veka from 0.114.0, like Dock: activate `veka/lyoka` in the
+project, there is nothing to install. The steps below are for another version
+or an older Veka. Lyoka was `theminiboss/lyoka` before 0.2.2. Veka 0.114.0 and
+later read that id as `veka/lyoka`. An older Veka needs the id changed by hand
+in the .veka manifest.
+
 ## Choose and verify a package
 
 Use the combined Windows and macOS package, or the native package matching
@@ -21,10 +27,10 @@ show a different digest because it hashes the extracted files.
 
 1. Open a project in Veka Editor. In Library choose Install and select the
    .vkplugin archive. Leave Copy into the project unchecked for a user install.
-2. Verify the author and plugin ID `theminiboss/lyoka`. Installing the same
+2. Verify the author and plugin ID `veka/lyoka`. Installing the same
    version replaces the installed copy. Keep your own scenes outside it.
 3. Activate Lyoka for the project and restart the editor. For manual project
-   configuration, add `{ id: "theminiboss/lyoka", version: "^0.2.1" }` to the
+   configuration, add `{ id: "veka/lyoka", version: "^0.2.2" }` to the
    `plugins` list in the .veka manifest.
 4. Open the bundled Showroom project or copy its view into your project.
    Select the App view. Activate the new build and restart the editor
@@ -55,7 +61,7 @@ after changing textures, models or height maps.
 
 ## Find the CLI
 
-The package directory is `Plugins/theminiboss/lyoka/0.2.1` under the library.
+The package directory is `Plugins/veka/lyoka/0.2.2` under the library.
 The default user library is `%LOCALAPPDATA%\Veka\Library` on Windows and
 `~/Library/Application Support/Veka/Library` on macOS. A custom `VEKA_LIBRARY`
 overrides that location. For a project install, use the project directory
@@ -64,7 +70,7 @@ as the library root.
 Windows PowerShell
 
 ```powershell
-$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.2.1'
+$pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/veka/lyoka/0.2.2'
 & "$pkg/bin/lyoka.exe" --version
 & "$pkg/bin/lyoka.exe" check "$pkg/examples/Primitives.vk"
 & "$pkg/bin/lyoka.exe" render "$pkg/examples/Primitives.vk" preview.png
@@ -73,7 +79,7 @@ $pkg = Join-Path $env:LOCALAPPDATA 'Veka/Library/Plugins/theminiboss/lyoka/0.2.1
 macOS Terminal
 
 ```sh
-pkg="$HOME/Library/Application Support/Veka/Library/Plugins/theminiboss/lyoka/0.2.1"
+pkg="$HOME/Library/Application Support/Veka/Library/Plugins/veka/lyoka/0.2.2"
 "$pkg/bin/lyoka" --version
 "$pkg/bin/lyoka" check "$pkg/examples/Primitives.vk"
 "$pkg/bin/lyoka" render "$pkg/examples/Primitives.vk" preview.png

@@ -5,7 +5,7 @@ use veka_project::{library::Source, packages};
 use veka_ui::prelude::*;
 
 fn stage_debug(root: &Path, project: &Path) -> PathBuf {
-    let plugin = project.join("Plugins/theminiboss/lyoka");
+    let plugin = project.join("Plugins/veka/lyoka");
     std::fs::create_dir_all(plugin.join("bin")).unwrap();
     let binary = format!(
         "{}veka_plugin_lyoka{}",
@@ -23,7 +23,7 @@ fn stage_debug(root: &Path, project: &Path) -> PathBuf {
 
 fn install_archive(archive: &Path, library: &Path) -> PathBuf {
     let (preview, hash) = packages::inspect(archive).unwrap();
-    assert_eq!(preview.id, "theminiboss/lyoka");
+    assert_eq!(preview.id, "veka/lyoka");
     assert_eq!(preview.kind, packages::PackageKind::Plugin);
     let installed = packages::install(archive, library, Source::User).unwrap();
     assert_eq!(installed.sha256(), hash);
@@ -42,8 +42,8 @@ fn main() {
     let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
     let (project, plugin) = if local {
         let project = root.join("examples/Showroom");
-        let plugin = project.join("Plugins/theminiboss/lyoka/0.2.1");
-        assert!(plugin.is_dir(), "Install Lyoka 0.2.1 into Showroom first");
+        let plugin = project.join("Plugins/veka/lyoka/0.2.2");
+        assert!(plugin.is_dir(), "Install Lyoka 0.2.2 into Showroom first");
         (project, plugin)
     } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.
@@ -280,6 +280,7 @@ fn test_panels(project: &Path) {
             .windowUndo()
             .editorDocument(text: $code, selection: $selection, path: "Doc.vk", project: "")
             .frame(height: 80)
+        Text(code)
         HStack {
             PluginView(name: "lyoka.Hierarchy").frame(width: 260, height: 480)
             PluginView(name: "lyoka.Inspector").frame(width: 300, height: 480)
@@ -292,17 +293,9 @@ fn test_panels(project: &Path) {
     let program = App::new().window_vk_program(WindowDesc::new("PanelTest"), path, "PanelTest");
     assert!(program.errors().is_empty(), "{:?}", program.errors());
     let mut surface = Surface::new(program.view("PanelTest"));
-    surface.resize(Size::new(700., 650.), 1.);
+    surface.resize(Size::new(700., 750.), 1.);
     surface.frame();
-    let click = |surface: &mut Surface, title: &str| {
-        let position = surface
-            .rects_of("Text")
-            .into_iter()
-            .zip(surface.texts())
-            .find(|(_, text)| text.trim() == title)
-            .unwrap_or_else(|| panic!("Missing {title}: {:?}", surface.texts()))
-            .0
-            .center();
+    let click = |surface: &mut Surface, position| {
         let button = PointerButton::Primary;
         for event in [
             InputEvent::PointerMoved { position },
@@ -312,9 +305,17 @@ fn test_panels(project: &Path) {
             surface.handle(event);
             surface.frame();
         }
+        surface.frame();
     };
-    click(&mut surface, "Enable autoplay");
-    assert!(surface.texts().iter().any(|s| s == "Autoplay · true"));
+    let shows = |surface: &Surface, value: &str| surface.texts().iter().any(|s| s.contains(value));
+    // The switch and the picker edit the source.
+    let switch = surface.rects_of("Toggle")[0].center();
+    click(&mut surface, switch);
+    assert!(
+        shows(&surface, "Scene(autoplay: true)"),
+        "{:?}",
+        surface.texts()
+    );
     surface.handle(InputEvent::Key {
         key: KeyEquivalent::Character('z'),
         modifiers: if cfg!(target_os = "macos") {
@@ -327,9 +328,29 @@ fn test_panels(project: &Path) {
     });
     surface.frame();
     surface.frame();
-    assert!(surface.texts().iter().any(|s| s == "Autoplay · false"));
-    click(&mut surface, "Box · Cube");
-    assert!(surface.texts().iter().any(|s| s == "position"));
-    click(&mut surface, "+");
-    assert!(surface.texts().iter().any(|s| s == "X  0.25"));
+    // One step undoes it, and the switch follows the source without editing it again.
+    assert!(!shows(&surface, "autoplay: true"), "{:?}", surface.texts());
+    let row = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "Box")
+        .unwrap_or_else(|| panic!("Missing Box: {:?}", surface.texts()))
+        .0
+        .center();
+    click(&mut surface, row);
+    assert!(shows(&surface, "Position"), "{:?}", surface.texts());
+    let step = surface
+        .accessibility_elements()
+        .into_iter()
+        .find(|e| e.label.as_deref() == Some("Increase position X"))
+        .expect("a named button for each step")
+        .rect
+        .center();
+    click(&mut surface, step);
+    assert!(
+        shows(&surface, "position: [0.25, 0, 0]"),
+        "{:?}",
+        surface.texts()
+    );
 }
