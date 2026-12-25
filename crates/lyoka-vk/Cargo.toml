@@ -8,5 +8,8 @@ publish.workspace = true
 lyoka-core.workspace = true
 veka-plugin.workspace = true
 
+[dev-dependencies]
+veka-lang.workspace = true
+
 [lints]
 workspace = true

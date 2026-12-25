@@ -7,7 +7,7 @@ an official plugin, `veka/lyoka`: Veka ships the releases of this repository.
 ## Current API
 
 The runtime plugin, CLI and standalone MCP server share one renderer.
-Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.2 active
+Open [Showroom](examples/Showroom/Showroom.veka) with Lyoka 0.2.3 active
 to inspect a scene in Veka Editor. See the [roadmap](ROADMAP.md) for limits.
 
 ![Valley rendered by Lyoka](examples/Valley.png)

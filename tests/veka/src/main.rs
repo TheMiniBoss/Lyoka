@@ -42,8 +42,8 @@ fn main() {
     let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
     let (project, plugin) = if local {
         let project = root.join("examples/Showroom");
-        let plugin = project.join("Plugins/veka/lyoka/0.2.2");
-        assert!(plugin.is_dir(), "Install Lyoka 0.2.2 into Showroom first");
+        let plugin = project.join("Plugins/veka/lyoka/0.2.3");
+        assert!(plugin.is_dir(), "Install Lyoka 0.2.3 into Showroom first");
         (project, plugin)
     } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.

@@ -122,3 +122,43 @@ fn native_playback_options() {
     assert!(playback_rate(&[speed(5)]).is_err());
     assert!(playback_rate(&[(Some("autoplay".into()), Value::Int(1))]).is_err());
 }
+
+/// Veka Editor suggests what `signatures` of plugin.vk says: it must match what the plugin accepts.
+#[test]
+fn manifest_signatures_match_the_catalog() {
+    use veka_lang::ast::{Expr, ExprKind};
+    fn fields(e: &Expr) -> &[(String, Expr)] {
+        let ExprKind::Record(fields) = &e.kind else {
+            panic!("expected a record");
+        };
+        fields
+    }
+    fn get<'a>(e: &'a Expr, key: &str) -> &'a Expr {
+        let found = fields(e).iter().find(|(name, _)| name == key);
+        &found.unwrap_or_else(|| panic!("missing {key}")).1
+    }
+    let manifest = veka_lang::parse_expr(include_str!("../../../plugin.vk")).unwrap();
+    let signatures = get(&manifest, "signatures");
+    assert_eq!(fields(signatures).len(), COMPONENTS.len() + 1);
+    let params = |name: &str| -> Vec<&str> {
+        let params = fields(get(get(signatures, name), "params"));
+        params.iter().map(|(name, _)| name.as_str()).collect()
+    };
+    for component in COMPONENTS {
+        let expected: Vec<_> = component
+            .properties
+            .iter()
+            .chain(COMMON)
+            .map(|(name, _)| *name)
+            .collect();
+        assert_eq!(params(component.name), expected, "{}", component.name);
+    }
+    for name in params("Scene") {
+        let value = if name == "autoplay" {
+            Value::Bool(true)
+        } else {
+            Value::Int(1)
+        };
+        playback_rate(&[(Some(name.into()), value)]).unwrap();
+    }
+}
