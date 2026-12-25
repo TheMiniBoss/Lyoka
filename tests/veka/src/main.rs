@@ -112,6 +112,7 @@ fn main() {
     );
     if std::env::var_os("LYOKA_TEST_GPU").is_some() {
         if std::env::var_os("LYOKA_CPU_PREVIEW").is_none() {
+            test_typing(&project);
             test_native(&mut surface, &project);
             return;
         }
@@ -147,6 +148,76 @@ fn preview(surface: &mut Surface) -> std::sync::Arc<[u8]> {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     panic!("No preview image: {:?}", surface.texts());
+}
+
+/// Types a node in a scene, one character at a time, and measures how long each one keeps the
+/// thread of the interface busy: most of them leave a code or a scene that is not complete yet.
+fn test_typing(project: &Path) {
+    use std::time::{Duration, Instant};
+    use veka_render_wgpu::{Gpu, Painter, gpu_views};
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::DX12 | wgpu::Backends::METAL,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let gpu = pollster::block_on(Gpu::new(instance, None)).unwrap();
+    let mut painter = Painter::new(&gpu.device, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let path = project.join("Sources/Typing.vk");
+    let source = |node: &str| {
+        format!(
+            "use lyoka\n\nview Typing {{\n    Scene {{\n        Camera(\"Eye\", position: [0, 0, 5])\n        \
+             Cube(\"Box\")\n        {node}\n    }}\n}}\n"
+        )
+    };
+    std::fs::write(&path, source("")).unwrap();
+    let program = App::new().window_vk_program(WindowDesc::new("Typing"), path, "Typing");
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut surface = Surface::new(program.view("Typing"));
+    surface.resize(Size::new(640., 360.), 1.);
+    let mut time = 0.;
+    let mut step = |surface: &mut Surface| {
+        time += 1. / 60.;
+        let start = Instant::now();
+        surface.refresh();
+        let list = surface.frame();
+        let shown = list.commands.iter().any(
+            |cmd| matches!(cmd, veka_graphics::DrawCommand::Image { image, .. } if image.external),
+        );
+        gpu_views::prepare(&gpu, &mut painter, 2, list, 1., time);
+        (start.elapsed(), shown)
+    };
+    let (opening, _) = step(&mut surface);
+    // Time to load, as a person who reads the code before typing.
+    for _ in 0..200 {
+        step(&mut surface);
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    let node = "Sphere(\"Ball\", position: [1, 0, 0], color: \"#FF8000\")";
+    let mut spent = Vec::new();
+    let mut hidden = Vec::new();
+    for end in 1..=node.len() {
+        let start = Instant::now();
+        // A code with errors keeps the last one, as the preview of the editor does.
+        let _ = program.reload(&source(&node[..end]));
+        let reload = start.elapsed();
+        let (frame, shown) = step(&mut surface);
+        spent.push((reload + frame, end));
+        if !shown {
+            hidden.push(&node[..end]);
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    spent.sort();
+    let (worst, at) = spent[spent.len() - 1];
+    println!(
+        "Typing: opening {opening:?}, median {:?}, worst {worst:?} after `{}`. Without a scene: {hidden:?}",
+        spent[spent.len() / 2].0,
+        &node[..at],
+    );
+    let limit = Duration::from_millis(100);
+    assert!(opening < limit, "opening a scene blocks the interface");
+    assert!(worst < limit, "typing blocks the interface");
+    assert!(hidden.is_empty(), "the scene goes away while typing");
 }
 
 fn test_native(surface: &mut Surface, project: &Path) {
