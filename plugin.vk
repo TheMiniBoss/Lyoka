@@ -20,12 +20,14 @@
         Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4" } },
         Entity: {
             doc: "A named group that others follow with parent.",
+            unlabeled: { name: "text" },
             params: {
                 parent: "text", position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },
         Camera: {
             doc: "The point of view of the scene.",
+            unlabeled: { name: "text" },
             params: {
                 fieldOfView: "degrees, 0 to 180", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",
@@ -33,6 +35,7 @@
         },
         Model: {
             doc: "A glTF model from a file.",
+            unlabeled: { name: "text" },
             params: {
                 source: "text", animation: "text", speed: "0 or more", parent: "text",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
@@ -40,6 +43,7 @@
         },
         Material: {
             doc: "The surface of the entity named by parent.",
+            unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", metallic: "0 to 1", roughness: "0 to 1", texture: "text",
                 metallicRoughnessTexture: "text", normalTexture: "text", parent: "text",
@@ -48,6 +52,7 @@
         },
         Cube: {
             doc: "A cube, one unit wide.",
+            unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
                 scale: "[x, y, z]",
@@ -55,6 +60,7 @@
         },
         Sphere: {
             doc: "A sphere, one unit wide.",
+            unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
                 scale: "[x, y, z]",
@@ -62,6 +68,7 @@
         },
         Plane: {
             doc: "A flat square, one unit wide.",
+            unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
                 scale: "[x, y, z]",
@@ -69,6 +76,7 @@
         },
         DirectionalLight: {
             doc: "Light from far away, like the sun.",
+            unlabeled: { name: "text" },
             params: {
                 temperature: "more than 0", intensity: "0 or more", shadows: "true or false",
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
@@ -77,6 +85,7 @@
         },
         PointLight: {
             doc: "Light in every direction from a point.",
+            unlabeled: { name: "text" },
             params: {
                 temperature: "more than 0", range: "more than 0", intensity: "0 or more",
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
@@ -85,6 +94,7 @@
         },
         SpotLight: {
             doc: "A cone of light.",
+            unlabeled: { name: "text" },
             params: {
                 temperature: "more than 0", range: "more than 0", intensity: "0 or more",
                 color: "#RRGGBB", angle: "degrees, 0 to 180", parent: "text", position: "[x, y, z]",
@@ -93,6 +103,7 @@
         },
         AreaLight: {
             doc: "Light from a rectangle.",
+            unlabeled: { name: "text" },
             params: {
                 range: "more than 0", intensity: "0 or more", color: "#RRGGBB",
                 temperature: "more than 0", size: "[width, height]", parent: "text",
@@ -101,6 +112,7 @@
         },
         Environment: {
             doc: "Sky, image lighting and camera effects.",
+            unlabeled: { name: "text" },
             params: {
                 sky: "#RRGGBB", hdr: "text", exposure: "0 or more", bloom: "0 to 1", vignette: "0 to 1",
                 fog: "0 or more", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
@@ -109,6 +121,7 @@
         },
         Landscape: {
             doc: "Terrain from a heightmap.",
+            unlabeled: { name: "text" },
             params: {
                 size: "[width, depth]", heightmap: "text", color: "#RRGGBB", texture: "text",
                 height: "0 or more", resolution: "whole number, 2 to 256",
@@ -118,6 +131,7 @@
         },
         RigidBody: {
             doc: "Physics for the entity named by parent.",
+            unlabeled: { name: "text" },
             params: {
                 dynamic: "true or false", mass: "more than 0", velocity: "[x, y, z]",
                 restitution: "0 to 1", friction: "0 or more", parent: "text", position: "[x, y, z]",
@@ -126,6 +140,7 @@
         },
         Particles: {
             doc: "A stream of particles.",
+            unlabeled: { name: "text" },
             params: {
                 count: "whole number, 0 to 4096", speed: "0 or more", lifetime: "more than 0",
                 radius: "more than 0", color: "#RRGGBB", parent: "text", position: "[x, y, z]",
