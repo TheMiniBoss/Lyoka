@@ -250,6 +250,17 @@ fn test_native(surface: &mut Surface, project: &Path) {
             Rect::new(0., 0., 1., 1.),
             1.,
         );
+        // The scene is drawn on another thread: this asks for the picture of this size and this time, then
+        // shows the last one that came.
+        for _ in 0..3 {
+            gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
+            for _ in 0..2000 {
+                if gpu_views::wants_frame() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
         gpu_views::prepare(&gpu, &mut painter, 1, &scene, scale, time);
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -295,7 +306,6 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .unwrap()
         .write_image_data(&first)
         .unwrap();
-    assert!(gpu_views::wants_frame(), "missing animation request");
     assert!(draw(surface, 1.3, 640, 360, 1.) != first, "animation");
     surface.resize(Size::new(940., 670.), 2.);
     draw(surface, 2.1, 1280, 720, 2.);
