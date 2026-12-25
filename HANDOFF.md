@@ -24,3 +24,10 @@ scripts/package.ps1 changes. The editor
 panels were rewritten with Veka's own controls (`crates/lyoka-plugin/src/ui.rs`
 and `editor.rs`). Their texts stay in English here: Veka Editor translates them
 from its own catalogue, so a new text also needs a line there.
+
+2026-12-25, branch perf/render-thread, from the Veka project. Version 0.2.3.
+Scenes load and draw on a thread of their own (`crates/lyoka-plugin/src/stage.rs`).
+The interface only copies the last complete picture (`viewport.rs`, `native.rs`),
+so typing no longer blocks Veka Editor. CI now runs the native test of
+`tests/veka` on Windows and macOS, with a limit on the time each typed character
+may take. Lyoka's own GPU work no longer uses Veka's queue on macOS.

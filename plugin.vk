@@ -3,7 +3,7 @@
     name: "Lyoka",
     author: "Veka",
     description: "3D scene views, native GPU playback and a standalone Lyoka MCP server.",
-    version: "0.2.2",
+    version: "0.2.3",
     abi: "1.5",
     executables: ["bin/lyoka"],
     kind: "runtime",
