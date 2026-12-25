@@ -35,6 +35,10 @@ fn scene_view(
     worker: &OnceCell<Result<Worker, String>>,
     refresh: &veka_plugin::Refresher,
 ) -> Result<Element, String> {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NEXT: AtomicI64 = AtomicI64::new(1);
+    #[cfg(any(windows, target_os = "macos"))]
+    let id = bridge::view_id(NEXT.fetch_add(1, Ordering::Relaxed))?;
     let rate = playback_rate(call.args())?;
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = rate;
@@ -60,9 +64,6 @@ fn scene_view(
     };
     #[cfg(any(windows, target_os = "macos"))]
     if std::env::var_os("LYOKA_CPU_PREVIEW").is_none() {
-        use std::sync::atomic::{AtomicI64, Ordering};
-        static NEXT: AtomicI64 = AtomicI64::new(1);
-        let id = bridge::view_id(NEXT.fetch_add(1, Ordering::Relaxed))?;
         if let Ok(element) = viewport::view(call, id, &request, rate, refresh) {
             return Ok(element);
         }
