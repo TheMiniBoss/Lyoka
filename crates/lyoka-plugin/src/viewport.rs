@@ -121,7 +121,7 @@ fn message(error: &str) -> Result<Element, String> {
         vec![("style", Arg::Name("footnote"))],
     )?;
     let text = text.design_token("padding", "all", "small")?;
-    let text = modify(text, c"background", vec![("paint", Arg::Token("Surface"))])?;
+    let text = modify(text, c"background", vec![("paint", Arg::Token("WindowBackground"))])?;
     // At the top leading corner of the scene.
     let place = vec![
         ("maxWidth", Arg::Number(f64::INFINITY)),
