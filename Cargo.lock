@@ -1048,7 +1048,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lyoka"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "lyoka-assets",
  "lyoka-core",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-assets"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64",
  "glam 0.33.12",
@@ -1073,7 +1073,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-cli"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64",
  "lyoka",
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bevy_ecs",
  "glam 0.33.12",
@@ -1096,7 +1096,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-plugin"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "lyoka",
  "lyoka-vk",
@@ -1110,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-render"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "lyoka-vk"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "lyoka-core",
  "veka-plugin",

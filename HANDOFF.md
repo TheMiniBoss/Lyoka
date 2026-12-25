@@ -15,3 +15,9 @@ examples, in that order. Work in progress. Veka main is pinned to 01dece8.
 Append dated notes here with the repository, branch or commit, changes,
 test results, outstanding questions and the next requested action.
 
+2026-12-25, branch feature/official-veka-plugin, from the Veka project. Lyoka
+becomes the official plugin `veka/lyoka` (author Veka) in 0.2.2, and Veka ships
+its published release. The code stays here. Veka reads the former id as the new
+one (Veka branch feature/lyoka-bundled). Not merged and not released: the user
+decides. Merge Veka first. Merging here publishes 0.2.2, because
+scripts/package.ps1 changes.

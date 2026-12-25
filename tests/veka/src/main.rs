@@ -5,7 +5,7 @@ use veka_project::{library::Source, packages};
 use veka_ui::prelude::*;
 
 fn stage_debug(root: &Path, project: &Path) -> PathBuf {
-    let plugin = project.join("Plugins/theminiboss/lyoka");
+    let plugin = project.join("Plugins/veka/lyoka");
     std::fs::create_dir_all(plugin.join("bin")).unwrap();
     let binary = format!(
         "{}veka_plugin_lyoka{}",
@@ -23,7 +23,7 @@ fn stage_debug(root: &Path, project: &Path) -> PathBuf {
 
 fn install_archive(archive: &Path, library: &Path) -> PathBuf {
     let (preview, hash) = packages::inspect(archive).unwrap();
-    assert_eq!(preview.id, "theminiboss/lyoka");
+    assert_eq!(preview.id, "veka/lyoka");
     assert_eq!(preview.kind, packages::PackageKind::Plugin);
     let installed = packages::install(archive, library, Source::User).unwrap();
     assert_eq!(installed.sha256(), hash);
@@ -42,8 +42,8 @@ fn main() {
     let local = arg.as_deref() == Some(std::ffi::OsStr::new("--showroom"));
     let (project, plugin) = if local {
         let project = root.join("examples/Showroom");
-        let plugin = project.join("Plugins/theminiboss/lyoka/0.2.1");
-        assert!(plugin.is_dir(), "Install Lyoka 0.2.1 into Showroom first");
+        let plugin = project.join("Plugins/veka/lyoka/0.2.2");
+        assert!(plugin.is_dir(), "Install Lyoka 0.2.2 into Showroom first");
         (project, plugin)
     } else if let Some(archive) = arg {
         // Never install into a real library, even when invoked by hand.
