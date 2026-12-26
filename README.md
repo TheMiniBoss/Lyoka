@@ -169,7 +169,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.Landscape` | Required `size: [width, depth]`, optional `heightmap` (red channel), `height`, `resolution` (2–256), `vegetation` (0–4096), `texture`, `color` |
 | `lyoka.Model` | Required `source` (.gltf or .glb), optional looping `animation` and playback `speed` |
 | `lyoka.Material` | Required `parent`, optional `color`, `metallic`, `roughness`, `texture`, `metallicRoughnessTexture`, `normalTexture` |
-| `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |
+| `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `angularVelocity`, `gravityScale`, `linearDamping`, `angularDamping`, `lockRotation`, `restitution`, `friction` |
 | `lyoka.Particles` | `count` (0–4096), `speed`, `lifetime`, `radius`, `color` |
 
 Asset paths use forward slashes relative to the scene. Keep dependencies
@@ -193,6 +193,28 @@ fixed-size RGBA preview at time zero.
 
 The [catalog](crates/lyoka-vk/src/catalog.rs) drives registration,
 validation and MCP component descriptions.
+
+### Rigid body motion
+
+Open [Motion.vk](examples/Motion.vk) for a spinning cube with a child marker,
+a drifting cube that slows down and a cube falling in reduced gravity.
+Select a `RigidBody` in the Lyoka inspector to edit its motion. Select its
+parent to edit the starting transform.
+
+```vk
+Cube("Rotor") {
+    RigidBody("Spin", dynamic: true, gravityScale: 0, angularVelocity: [0, 90, 0])
+}
+```
+
+With `dynamic: true`, initial `velocity` is in world units per second and
+`angularVelocity` is a world-space axis vector in degrees per second.
+Both default to zero. The example turns once every four seconds.
+`gravityScale` defaults to 1. Zero removes gravity while keeping collisions.
+`linearDamping` and `angularDamping` start at zero and independently slow
+translation and rotation. All three scalars must be nonnegative.
+`lockRotation: true` keeps the starting orientation even during collisions
+and overrides initial spin. Fixed bodies ignore motion settings.
 
 ## CLI and MCP
 

@@ -12,7 +12,15 @@ fn stage_debug(root: &Path, project: &Path) -> PathBuf {
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
-    std::fs::copy(root.join("plugin.vk"), plugin.join("plugin.vk")).unwrap();
+    let manifest = std::fs::read_to_string(root.join("plugin.vk")).unwrap();
+    // Only the staged host test loads a local Linux build.
+    #[cfg(target_os = "linux")]
+    let manifest = manifest.replacen(
+        "binaries: {",
+        &format!("binaries: {{ linux: \"bin/{binary}\","),
+        1,
+    );
+    std::fs::write(plugin.join("plugin.vk"), manifest).unwrap();
     std::fs::copy(
         root.join("target/debug").join(&binary),
         plugin.join("bin").join(binary),
@@ -350,7 +358,7 @@ fn test_panels(project: &Path) {
     std::fs::write(
         &path,
         r#"view PanelTest {
-    @State var code = "view Doc {\n    lyoka.Scene {\n        lyoka.Cube(\"Box\")\n    }\n}\n"
+    @State var code = "view Doc {\n    lyoka.Scene {\n        lyoka.Cube(\"Box\") {\n            lyoka.RigidBody(\"Body\")\n        }\n    }\n}\n"
     @State var selection = [15, 15]
     VStack {
         TextEditor(text: $code)
@@ -430,4 +438,31 @@ fn test_panels(project: &Path) {
         "{:?}",
         surface.texts()
     );
+
+    let body = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "Body")
+        .expect("nested rigid body")
+        .0
+        .center();
+    click(&mut surface, body);
+    assert!(shows(&surface, "Motion"), "{:?}", surface.texts());
+    for (label, edit) in [
+        ("Toggle Dynamic (false)", "dynamic: true"),
+        ("Decrease Gravity scale", "gravityScale: 0.75"),
+        ("Increase Linear damping", "linearDamping: 0.25"),
+        ("Toggle Lock rotation (false)", "lockRotation: true"),
+    ] {
+        let point = surface
+            .accessibility_elements()
+            .into_iter()
+            .find(|e| e.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("missing {label}"))
+            .rect
+            .center();
+        click(&mut surface, point);
+        assert!(shows(&surface, edit), "{label}: {:?}", surface.texts());
+    }
 }

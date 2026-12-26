@@ -292,6 +292,55 @@ fn transform(d: &Declaration, title: &str, key: &'static str, default: &str, amo
     section(title, rows)
 }
 
+const MOTION: &[(&str, &str, &str)] = &[
+    ("dynamic", "Dynamic", "false"),
+    ("gravityScale", "Gravity scale", "1"),
+    ("linearDamping", "Linear damping", "0"),
+    ("angularDamping", "Angular damping", "0"),
+    ("lockRotation", "Lock rotation", "false"),
+];
+
+fn motion(d: &Declaration) -> Built {
+    let mut rows = Vec::new();
+    for &(key, title, default) in MOTION {
+        let raw = editor::argument(&d.id, key).unwrap_or_else(|| default.to_owned());
+        let mut items = vec![secondary(Element::text(title))?, spacer()?];
+        if default == "false"
+            && let Ok(on) = raw.parse::<bool>()
+        {
+            items.push(step(
+                d,
+                if on { "checkmark.square" } else { "square" },
+                &format!("Toggle {title} ({on})"),
+                key,
+                (!on).to_string(),
+            )?);
+        } else {
+            items.push(verbatim(&raw));
+            if default != "false"
+                && let Ok(n) = raw.parse::<f64>()
+                && n.is_finite()
+                && n >= 0.
+            {
+                for (symbol, action, delta) in
+                    [("minus", "Decrease", -0.25), ("plus", "Increase", 0.25)]
+                {
+                    let next = rounded((n + delta).max(0.));
+                    items.push(step(
+                        d,
+                        symbol,
+                        &format!("{action} {title}"),
+                        key,
+                        next.to_string(),
+                    )?);
+                }
+            }
+        }
+        rows.push(row("small", items)?);
+    }
+    section("Motion", rows)
+}
+
 const SPEEDS: [&str; 3] = ["0.5", "1", "2"];
 
 fn playback(d: &Declaration, autoplay: &Edited, speed: &Edited) -> Built {
@@ -361,15 +410,33 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     if depth == 0 {
         rows.push(playback(d, &autoplay, &speed)?);
     } else {
-        rows.push(transform(d, "Position", "position", "[0, 0, 0]", 0.25)?);
-        rows.push(transform(d, "Rotation", "rotation", "[0, 0, 0]", 5.)?);
-        rows.push(transform(d, "Scale", "scale", "[1, 1, 1]", 0.25)?);
+        let body = component == "RigidBody";
+        if body {
+            rows.push(motion(d)?);
+            rows.push(transform(d, "Velocity", "velocity", "[0, 0, 0]", 0.25)?);
+            rows.push(transform(
+                d,
+                "Angular velocity (°/s)",
+                "angularVelocity",
+                "[0, 0, 0]",
+                15.,
+            )?);
+        } else {
+            rows.push(transform(d, "Position", "position", "[0, 0, 0]", 0.25)?);
+            rows.push(transform(d, "Rotation", "rotation", "[0, 0, 0]", 5.)?);
+            rows.push(transform(d, "Scale", "scale", "[1, 1, 1]", 0.25)?);
+        }
         let properties = COMPONENTS
             .iter()
             .find(|c| c.name == component)
             .map_or(&[][..], |c| c.properties);
         let written = properties
             .iter()
+            .filter(|(key, _)| {
+                !body
+                    || !(matches!(*key, "velocity" | "angularVelocity")
+                        || MOTION.iter().any(|(k, _, _)| k == key))
+            })
             .filter_map(|(key, _)| Some((key, editor::argument(&d.id, key)?)))
             .map(|(key, text)| value(verbatim(key), text.trim_matches('"')))
             .collect::<Result<Vec<_>, _>>()?;

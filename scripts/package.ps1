@@ -49,6 +49,7 @@ function New-LyokaPackage([string[]] $Platforms) {
         'README.md' = 'docs/INSTALL.md'
         'examples/Gallery.vk' = 'examples/Gallery.vk'
         'examples/Valley.vk' = 'examples/Valley.vk'
+        'examples/Motion.vk' = 'examples/Motion.vk'
         'examples/Models/Vase.gltf' = 'examples/Models/Vase.gltf'
         'examples/Models/Vase.bin' = 'examples/Models/Vase.bin'
         'examples/Models/Vase.glb' = 'examples/Models/Vase.glb'

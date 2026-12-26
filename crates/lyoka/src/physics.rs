@@ -112,9 +112,18 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         } else {
             RigidBodyBuilder::fixed()
         };
-        if let Some(Value::List(v)) = d.arg("velocity") {
-            let n = |i: usize| v[i].as_number().unwrap() as f32;
-            body = body.linvel(Vector::new(n(0), n(1), n(2)));
+        if dynamic {
+            let velocity = |key| d.arg(key).and_then(lyoka_vk::vector).unwrap_or(Vec3::ZERO);
+            body = body
+                .linvel(vec3(velocity("velocity")))
+                .gravity_scale(number(d, "gravityScale", 1.))
+                .linear_damping(number(d, "linearDamping", 0.))
+                .angular_damping(number(d, "angularDamping", 0.));
+            if matches!(d.arg("lockRotation"), Some(Value::Bool(true))) {
+                body = body.lock_rotations();
+            } else {
+                body = body.angvel(vec3(velocity("angularVelocity") * 1_f32.to_radians()));
+            }
         }
         let mass = number(d, "mass", 1.);
         if mass <= 0. {
@@ -189,5 +198,72 @@ view Demo {
         simulate(&mut cache, &mut next, time, &[]).unwrap();
         simulate(&mut None, &mut reference, time, &[]).unwrap();
         assert_eq!(next.nodes[0].world, reference.nodes[0].world);
+    }
+}
+
+#[cfg(test)]
+fn moving_cube(options: &str) -> Mat4 {
+    let source = format!(
+        r#"use lyoka
+view Demo {{
+    Scene {{
+        Cube("Box") {{
+            RigidBody("Motion", dynamic: true, velocity: [2,0,0], angularVelocity: [0,0,90], {options})
+        }}
+    }}
+}}"#
+    );
+    let mut scene = crate::scene::parse(&source).unwrap().remove(0);
+    simulate(&mut None, &mut scene, 1., &[]).unwrap();
+    scene.nodes[0].world
+}
+
+#[test]
+fn gravity_and_rotation_can_be_controlled_independently() {
+    let free = moving_cube("gravityScale: 0");
+    assert!(
+        free.transform_point3(Vec3::ZERO)
+            .abs_diff_eq(Vec3::X * 2., 0.001)
+    );
+    assert!(free.transform_vector3(Vec3::X).abs_diff_eq(Vec3::Y, 0.001));
+    let locked = moving_cube("gravityScale: 0.5, lockRotation: true");
+    assert!(
+        locked
+            .transform_vector3(Vec3::X)
+            .abs_diff_eq(Vec3::X, 0.001)
+    );
+    assert!((locked.w_axis.y + 2.45).abs() < 0.04);
+}
+
+#[test]
+fn damping_slows_translation_and_spin() {
+    let damped = moving_cube("gravityScale: 0, linearDamping: 2, angularDamping: 2");
+    assert!((0.7..1.).contains(&damped.w_axis.x));
+    assert!((0.5..0.8).contains(&damped.transform_vector3(Vec3::X).y));
+}
+
+#[test]
+fn motion_example_carries_marker_through_spin_and_seek() {
+    let source = include_str!("../../../examples/Motion.vk");
+    let mut cache = None;
+    for (time, offset) in [
+        (1., -Vec3::Z),
+        (2., -Vec3::X),
+        (0., Vec3::X),
+        (1., -Vec3::Z),
+    ] {
+        let mut scene = crate::scene::parse(source).unwrap().remove(0);
+        simulate(&mut cache, &mut scene, time, &[]).unwrap();
+        let marker = scene
+            .nodes
+            .iter()
+            .find(|n| name(&n.declaration) == Ok("Marker"))
+            .unwrap();
+        assert!(
+            marker
+                .world
+                .transform_point3(Vec3::ZERO)
+                .abs_diff_eq(Vec3::NEG_X * 2. + offset * 0.55, 0.001)
+        );
     }
 }

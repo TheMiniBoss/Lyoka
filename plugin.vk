@@ -134,6 +134,8 @@
             unlabeled: { name: "text" },
             params: {
                 dynamic: "true or false", mass: "more than 0", velocity: "[x, y, z]",
+                angularVelocity: "[x, y, z] degrees per second", gravityScale: "0 or more, default 1",
+                linearDamping: "0 or more", angularDamping: "0 or more", lockRotation: "true or false",
                 restitution: "0 to 1", friction: "0 or more", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",
             },
