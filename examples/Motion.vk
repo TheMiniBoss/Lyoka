@@ -1,0 +1,22 @@
+use lyoka
+
+view Motion {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 2, 8], rotation: [-14, 0, 0], fieldOfView: 42)
+        Environment("Studio", sky: "#D8E6FA")
+        DirectionalLight("Key", rotation: [-45, 28, 0], intensity: 52000, shadows: true)
+        Plane("Floor", position: [0, -1.5, 0], scale: [12, 1, 8], color: "#899BB6") {
+            RigidBody("Ground")
+        }
+        Cube("Rotor", position: [-2, 0, 0], color: "#F36B43") {
+            RigidBody("Spin", dynamic: true, gravityScale: 0, angularVelocity: [0, 90, 0])
+            Sphere("Marker", position: [0.55, 0, 0], scale: [0.22, 0.22, 0.22], color: "#FFE388")
+        }
+        Cube("Drifter", position: [0, -0.5, 0], color: "#287BDB") {
+            RigidBody("Glide", dynamic: true, gravityScale: 0, velocity: [0, 2, 0], linearDamping: 1.5, angularVelocity: [30, 0, 180], angularDamping: 0.5)
+        }
+        Cube("Lander", position: [2, 1.4, 0], color: "#16AB88") {
+            RigidBody("Drop", dynamic: true, gravityScale: 0.25, lockRotation: true, restitution: 0.8)
+        }
+    }
+}

@@ -169,3 +169,26 @@ fn manifest_signatures_match_the_catalog() {
         playback_rate(&[(Some(name.into()), value)]).unwrap();
     }
 }
+
+#[test]
+fn rejects_invalid_motion_parameters() {
+    for (key, value) in [
+        ("angularVelocity", Value::List(vec![Value::Int(1)])),
+        ("gravityScale", Value::Int(-1)),
+        ("linearDamping", Value::Int(-1)),
+        ("angularDamping", Value::Int(-1)),
+        ("lockRotation", Value::Int(1)),
+    ] {
+        let body = node(
+            "RigidBody",
+            "Motion",
+            &[("parent", "Box".into()), (key, value)],
+        );
+        assert!(
+            build(&[node("Cube", "Box", &[]), body])
+                .err()
+                .unwrap()
+                .contains(key)
+        );
+    }
+}

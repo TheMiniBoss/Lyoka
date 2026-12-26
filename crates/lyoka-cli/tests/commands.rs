@@ -392,3 +392,26 @@ view Demo {
     );
     assert_eq!(data(&replies[0])["scenes"], report["scenes"]);
 }
+
+#[test]
+fn mcp_samples_motion_example() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let replies = rpc(
+        &root,
+        &[tool(
+            1,
+            "simulate_scene",
+            json!({"path":"Motion.vk","time":1.0}),
+        )],
+    );
+    let sample = data(&replies[0]);
+    let nodes = sample["nodes"].as_array().unwrap();
+    let position = |name: &str, axis: usize| {
+        nodes.iter().find(|v| v["name"] == name).unwrap()["worldPosition"][axis]
+            .as_f64()
+            .unwrap()
+    };
+    assert!((position("Marker", 2) + 0.55).abs() < 0.001);
+    assert!(position("Drifter", 1) > 0.);
+    assert!((position("Lander", 1) - 0.17).abs() < 0.03);
+}

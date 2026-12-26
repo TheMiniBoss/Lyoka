@@ -52,7 +52,8 @@ fn number(value: &Value) -> Option<f32> {
         .filter(|n| n.is_finite())
 }
 
-fn vector(value: &Value) -> Option<Vec3> {
+/// Read a finite three-component vector from a Veka value.
+pub fn vector(value: &Value) -> Option<Vec3> {
     let Value::List(items) = value else {
         return None;
     };
