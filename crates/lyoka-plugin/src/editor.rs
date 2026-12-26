@@ -59,6 +59,7 @@ fn symbol(component: &str) -> &'static str {
         "Landscape" => "mountain.2",
         "Material" => "paintpalette",
         "Particles" => "sparkles",
+        "Joint" => "link",
         "Sphere" => "circle",
         "Plane" => "square",
         _ => "cube",
@@ -358,6 +359,23 @@ pub fn inspector(_: &mut ViewCall) -> Built {
         about.push(value(Element::text("Parent"), parent.trim_matches('"'))?);
     }
     rows.push(column("small", about)?);
+    if component == "Joint" {
+        let joint_fields = COMPONENTS
+            .iter()
+            .find(|c| c.name == "Joint")
+            .unwrap()
+            .properties;
+        let settings = joint_fields
+            .iter()
+            .filter(|(key, _)| !matches!(*key, "anchorA" | "anchorB"))
+            .filter_map(|(key, _)| Some((key, editor::argument(&d.id, key)?)))
+            .map(|(key, text)| value(verbatim(key), text.trim_matches('"')))
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.push(section("Joint", settings)?);
+        rows.push(transform(d, "Anchor A (m)", "anchorA", "[0, 0, 0]", 0.05)?);
+        rows.push(transform(d, "Anchor B (m)", "anchorB", "[0, 0, 0]", 0.05)?);
+        return panel("medium", rows);
+    }
     if depth == 0 {
         rows.push(playback(d, &autoplay, &speed)?);
     } else {

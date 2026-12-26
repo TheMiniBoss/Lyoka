@@ -49,6 +49,12 @@ fn describe(name: &str) -> Result<Json, String> {
         .ok_or_else(|| format!("unknown component: {name}"))?;
     let fields = COMMON.iter().chain(component.properties).map(|(key,kind)| {
         let description = match kind {
+            Kind::Text if name=="Joint" && *key=="kind" => "fixed, ball, hinge, slider, rope or spring",
+            Kind::Text if matches!(*key,"bodyA"|"bodyB") => "Name of a shape with a RigidBody",
+            Kind::Signed => "Motor velocity in degrees/s for hinges or meters/s for sliders",
+            Kind::Interval => "[lower,upper] in degrees for hinges or meters for sliders",
+            Kind::Vector if *key=="axis" => "Nonzero local hinge or slider axis",
+            Kind::Vector if matches!(*key,"anchorA"|"anchorB") => "Local offset in meters from the body center",
             Kind::Text => "Nonempty text",
             Kind::Bits => "Integer bit set from 0 to 65535",
             Kind::Flag => "Boolean",

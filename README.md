@@ -147,6 +147,31 @@ in distance order. `Scene::owner` on the paired runtime scene resolves
 the source node. `Frame::visual_bounds` includes off-screen geometry.
 CPU queries scan the triangles and are intended for occasional picks.
 
+## Physics joints
+
+[Mechanisms.vk](examples/Mechanisms.vk) demonstrates a pendulum, a spring
+and a motorized slider. Declare a Joint next to the shapes it connects.
+`bodyA` and `bodyB` refer to distinct **shape names**. Both need an active
+RigidBody, and at least one must be dynamic for visible motion. Order does
+not matter. Set `anchorA` and `anchorB` in meters along each body's local
+axes from its center, independently of mesh scale. Both default to zero.
+Select the joint in Lyoka Inspector to adjust these offsets by 0.05 m.
+Connected shapes ignore each other's collisions unless `collisions: true`.
+
+| Joint kind | Behavior | Options |
+| --- | --- | --- |
+| `fixed` | Align the body orientations and pin the anchors together | Common options only |
+| `ball` | Keep anchors together and allow rotation on all axes | Common options only |
+| `hinge` | Rotate around a shared local axis | `axis`, `limits` in degrees within ±180, `motorSpeed` in degrees per second, `maxForce` |
+| `slider` | Slide along a shared local axis | `axis`, `limits` in meters, `motorSpeed` in meters per second, `maxForce` |
+| `rope` | Restrict maximum separation | Required positive `length` in meters |
+| `spring` | Pull or push toward a resting separation | Required positive `length`, optional `stiffness` (100) and `damping` (5) |
+
+The default axis is local +X. Limits use an increasing pair of numbers.
+An optional positive `maxForce` caps the motor force or torque. Without a
+motor, hinge and slider motion is passive. Place the bodies so their
+initial constraints agree to avoid a sudden correction on the first step.
+
 ## Sensors and contact filtering
 
 [Checkpoint.vk](examples/Checkpoint.vk) drops a ball through an amber sensor
@@ -222,6 +247,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" |
 | `lyoka.Sphere` | Unit diameter, optional `color` as "#RRGGBB" |
 | `lyoka.Plane` | Unit square in XZ facing +Y, optional `color` as "#RRGGBB" |
+| `lyoka.Joint` | Required `kind`, `bodyA`, `bodyB`. See [Physics joints](#physics-joints) |
 | `lyoka.Camera` | `fieldOfView` in degrees (0 to 180 exclusive) or `orthographicHeight` in meters. Optional `nearClip` and `farClip` default to 0.05 and 1000 meters |
 | `lyoka.DirectionalLight` | `intensity`, `shadows`, `color`, `temperature` in kelvin |
 | `lyoka.PointLight`, `lyoka.SpotLight`, `lyoka.AreaLight` | `range`, `intensity`, `color`, `temperature`. Spots accept `angle` and areas require `size` |

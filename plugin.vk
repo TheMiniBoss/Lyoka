@@ -14,7 +14,7 @@
     },
     views: ["Scene", "Entity", "Camera", "Model", "Material", "Cube", "Sphere", "Plane",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
-            "Landscape", "RigidBody", "Particles"],
+            "Landscape", "RigidBody", "Joint", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
     signatures: {
         Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4" } },
@@ -132,6 +132,18 @@
                 height: "0 or more", resolution: "whole number, 2 to 256",
                 vegetation: "whole number, 0 to 4096", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        Joint: {
+            doc: "Connect two shapes with rigid bodies.",
+            unlabeled: { name: "text" },
+            params: {
+                kind: "fixed, ball, hinge, slider, rope or spring", bodyA: "shape name", bodyB: "shape name",
+                anchorA: "local [x, y, z] in meters", anchorB: "local [x, y, z] in meters", collisions: "true or false",
+                axis: "local [x, y, z]", limits: "[lower, upper] degrees or meters",
+                motorSpeed: "degrees/s or meters/s", maxForce: "positive motor limit",
+                length: "positive meters", stiffness: "positive spring stiffness", damping: "0 or more",
+                parent: "text", position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },
         RigidBody: {

@@ -12,7 +12,15 @@ fn stage_debug(root: &Path, project: &Path) -> PathBuf {
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
-    std::fs::copy(root.join("plugin.vk"), plugin.join("plugin.vk")).unwrap();
+    let manifest = std::fs::read_to_string(root.join("plugin.vk")).unwrap();
+    // Only the staged host test loads a local Linux build.
+    #[cfg(target_os = "linux")]
+    let manifest = manifest.replacen(
+        "binaries: {",
+        &format!("binaries: {{ linux: \"bin/{binary}\","),
+        1,
+    );
+    std::fs::write(plugin.join("plugin.vk"), manifest).unwrap();
     std::fs::copy(
         root.join("target/debug").join(&binary),
         plugin.join("bin").join(binary),
@@ -367,6 +375,11 @@ fn test_panels(project: &Path) {
 "#,
     )
     .unwrap();
+    let fixture = std::fs::read_to_string(&path).unwrap().replace(
+        r#"\n    }\n}\n""#,
+        r#"\n        lyoka.Joint(\"Pivot\", kind: \"hinge\", bodyA: \"Box\", bodyB: \"Arm\")\n    }\n}\n""#,
+    );
+    std::fs::write(&path, fixture).unwrap();
     let program = App::new().window_vk_program(WindowDesc::new("PanelTest"), path, "PanelTest");
     assert!(program.errors().is_empty(), "{:?}", program.errors());
     let mut surface = Surface::new(program.view("PanelTest"));
@@ -407,6 +420,29 @@ fn test_panels(project: &Path) {
     surface.frame();
     // One step undoes it, and the switch follows the source without editing it again.
     assert!(!shows(&surface, "autoplay: true"), "{:?}", surface.texts());
+    let pivot = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "Pivot")
+        .expect("joint in hierarchy")
+        .0
+        .center();
+    click(&mut surface, pivot);
+    assert!(shows(&surface, "Anchor A (m)"), "{:?}", surface.texts());
+    let anchor = surface
+        .accessibility_elements()
+        .into_iter()
+        .find(|e| e.label.as_deref() == Some("Increase anchorA X"))
+        .expect("joint anchor step")
+        .rect
+        .center();
+    click(&mut surface, anchor);
+    assert!(
+        shows(&surface, "anchorA: [0.05, 0, 0]"),
+        "{:?}",
+        surface.texts()
+    );
     let row = surface
         .rects_of("Text")
         .into_iter()

@@ -25,6 +25,10 @@ pub enum Kind {
     Resolution,
     /// Number from zero to one inclusive.
     Fraction,
+    /// Signed finite scalar.
+    Signed,
+    /// Two finite numbers in increasing order.
+    Interval,
     /// RGB hexadecimal string.
     Color,
 }
@@ -76,6 +80,25 @@ pub const COMPONENTS: &[Component] = &[
             ("friction", Intensity),
         ],
         required: &["parent"],
+    },
+    Component {
+        name: "Joint",
+        properties: &[
+            ("kind", Text),
+            ("bodyA", Text),
+            ("bodyB", Text),
+            ("anchorA", Vector),
+            ("anchorB", Vector),
+            ("collisions", Flag),
+            ("axis", Vector),
+            ("limits", Interval),
+            ("motorSpeed", Signed),
+            ("maxForce", Positive),
+            ("length", Positive),
+            ("stiffness", Positive),
+            ("damping", Intensity),
+        ],
+        required: &["kind", "bodyA", "bodyB"],
     },
     Component {
         name: "Environment",
