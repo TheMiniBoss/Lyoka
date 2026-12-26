@@ -156,6 +156,7 @@ impl Playback {
         assets: &mut Assets,
         time: f32,
     ) -> Result<(Frame, scene::Scene), String> {
+        crate::timeline::filter_enabled(&mut scene)?;
         let mut frame = Frame::default();
         let paths = scene
             .nodes
@@ -185,6 +186,7 @@ impl Playback {
             time,
             &frame.meshes[..self.terrain_count],
         )?;
+        crate::timeline::sample(&mut scene, time)?;
         let mut camera = false;
         let mut light = false;
         let mut environment = false;
@@ -196,20 +198,35 @@ impl Playback {
                     .arg("parent")
                     .and_then(Value::as_str)
                     .ok_or("missing material parent")?;
-                if overrides.insert(target, &n.declaration).is_some() {
+                if overrides
+                    .insert(target.to_owned(), n.declaration.clone())
+                    .is_some()
+                {
                     return Err(format!("duplicate material on {target}"));
                 }
             }
         }
-        for entry in &scene.nodes {
+        let mut terrain_index = 0;
+        let mut tree_index = self.terrain_count;
+        for entry in &mut scene.nodes {
             let node = &entry.declaration;
             let world = entry.world;
             let shape = match node.name.as_str() {
-                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" | "lyoka.Landscape" => {
+                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
+                    continue;
+                }
+                "lyoka.Landscape" => {
+                    entry.terrain = Some(terrain_index);
+                    terrain_index += 1;
+                    let trees = number(node, "vegetation", 0.) as usize;
+                    entry.meshes = tree_index..tree_index + trees;
+                    tree_index += trees;
                     continue;
                 }
                 "lyoka.Particles" => {
+                    let first = frame.objects.len();
                     crate::particles::emit(entry, time, &mut frame)?;
+                    entry.objects = first..frame.objects.len();
                     continue;
                 }
                 "lyoka.Environment" => {
@@ -241,10 +258,12 @@ impl Playback {
                     )?;
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {
-                            surface(mat, &mut mesh.material, assets, base)?;
+                            surface(&mat, &mut mesh.material, assets, base)?;
                         }
                     }
+                    let first = frame.meshes.len();
                     frame.meshes.extend(meshes);
+                    entry.meshes = first..frame.meshes.len();
                     continue;
                 }
                 "lyoka.Camera" => {
@@ -253,6 +272,12 @@ impl Playback {
                     }
                     camera = true;
                     frame.camera = world;
+                    frame.orthographic_height = node
+                        .arg("orthographicHeight")
+                        .and_then(Value::as_number)
+                        .map(|v| v as f32);
+                    frame.near_clip = number(node, "nearClip", frame.near_clip);
+                    frame.far_clip = number(node, "farClip", frame.far_clip);
                     if let Some(angle) = node.arg("fieldOfView").and_then(Value::as_number) {
                         frame.fov = (angle as f32).to_radians();
                     }
@@ -318,9 +343,10 @@ impl Playback {
                     color: color(node),
                     ..Default::default()
                 };
-                surface(mat, &mut material, assets, base)?;
+                surface(&mat, &mut material, assets, base)?;
                 frame.materials.insert(frame.objects.len(), material);
             }
+            entry.objects = frame.objects.len()..frame.objects.len() + 1;
             frame.objects.push(Object {
                 shape,
                 world,

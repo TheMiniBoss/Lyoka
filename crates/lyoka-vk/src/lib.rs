@@ -52,7 +52,8 @@ fn number(value: &Value) -> Option<f32> {
         .filter(|n| n.is_finite())
 }
 
-fn vector(value: &Value) -> Option<Vec3> {
+/// Read a finite three-component vector from a Veka value.
+pub fn vector(value: &Value) -> Option<Vec3> {
     let Value::List(items) = value else {
         return None;
     };
@@ -117,6 +118,16 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if component.name == "Camera" {
+        if view.arg("orthographicHeight").is_some() && view.arg("fieldOfView").is_some() {
+            return Err(format!("{id}: choose fieldOfView or orthographicHeight"));
+        }
+        if view.arg("nearClip").and_then(number).unwrap_or(0.05)
+            >= view.arg("farClip").and_then(number).unwrap_or(1000.)
+        {
+            return Err(format!("{id}: farClip must exceed nearClip"));
+        }
+    }
     let angles = view.arg("rotation").and_then(vector).unwrap_or(Vec3::ZERO);
     Ok(Transform {
         translation: view.arg("position").and_then(vector).unwrap_or(Vec3::ZERO),
@@ -150,6 +161,14 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
         let transform = parse(child).map_err(|e| (index, e))?;
         let id = name(child).map_err(|e| (index, e))?;
         let entity = scene.spawn();
+        scene
+            .set_name(entity, id)
+            .map_err(|e| (index, e.to_string()))?;
+        if matches!(child.arg("enabled"), Some(Value::Bool(false))) {
+            scene
+                .set_enabled(entity, false)
+                .map_err(|e| (index, e.to_string()))?;
+        }
         if names.insert(id, entity).is_some() {
             return Err((index, format!("duplicate name: {id}")));
         }

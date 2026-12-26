@@ -132,12 +132,28 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Entity",
-        properties: &[],
+        properties: &[
+            ("enabled", Flag),
+            ("moveTo", Vector),
+            ("rotateTo", Vector),
+            ("scaleTo", Vector),
+            ("spin", Vector),
+            ("duration", Positive),
+            ("delay", Intensity),
+            ("looping", Flag),
+            ("autoreverses", Flag),
+            ("smooth", Flag),
+        ],
         required: &[],
     },
     Component {
         name: "Camera",
-        properties: &[("fieldOfView", Fov)],
+        properties: &[
+            ("fieldOfView", Fov),
+            ("orthographicHeight", Positive),
+            ("nearClip", Positive),
+            ("farClip", Positive),
+        ],
         required: &[],
     },
     Component {

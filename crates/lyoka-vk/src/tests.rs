@@ -40,6 +40,19 @@ fn forward_reference_applies_degrees_and_scale() {
 }
 
 #[test]
+fn camera_requires_one_projection_and_ordered_depth_limits() {
+    for args in [
+        [
+            ("orthographicHeight", Value::Int(4)),
+            ("fieldOfView", Value::Int(45)),
+        ],
+        [("nearClip", Value::Int(5)), ("farClip", Value::Int(5))],
+    ] {
+        assert!(build(&[node("Camera", "Eye", &args)]).is_err());
+    }
+}
+
+#[test]
 fn rejects_invalid_links() {
     let a = node("Entity", "A", &[("parent", "B".into())]);
     let b = node("Entity", "B", &[("parent", "A".into())]);

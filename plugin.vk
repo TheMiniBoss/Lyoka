@@ -19,9 +19,13 @@
     signatures: {
         Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4" } },
         Entity: {
-            doc: "A named group that others follow with parent.",
+            doc: "A named group with optional transform animation.",
             unlabeled: { name: "text" },
             params: {
+                enabled: "true or false", moveTo: "[x, y, z]", rotateTo: "[x, y, z] degrees",
+                scaleTo: "[x, y, z]", spin: "[x, y, z] degrees per second",
+                duration: "seconds per leg, more than 0", delay: "seconds, 0 or more",
+                looping: "true or false", autoreverses: "true or false", smooth: "true or false",
                 parent: "text", position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },
@@ -29,7 +33,8 @@
             doc: "The point of view of the scene.",
             unlabeled: { name: "text" },
             params: {
-                fieldOfView: "degrees, 0 to 180", parent: "text", position: "[x, y, z]",
+                fieldOfView: "degrees, 0 to 180", orthographicHeight: "vertical span in meters",
+                nearClip: "positive meters", farClip: "greater than nearClip", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },
