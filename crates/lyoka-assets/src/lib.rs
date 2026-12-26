@@ -8,6 +8,7 @@ use std::{
     time::SystemTime,
 };
 mod animation;
+mod geometry;
 mod model;
 mod morph;
 pub use image::Rgb32FImage;

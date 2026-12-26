@@ -105,8 +105,8 @@
   ],
   "buffers": [
     {
-      "byteLength": 372,
-      "uri": "data:application/octet-stream;base64,AAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIC/AACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAACAAMAAQADAAIAAAADAAQAAQAEAAMAAAAEAAUAAQAFAAQAAAAFAAIAAQACAAUAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmpkZPwAAAAAAAAAAAAAAAAAAAACamRm/mpkZvwAAAAAAAAAAAAAAAAAAAACamRk/AAAAAAAAAEAAAIBAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAA"
+      "byteLength": 328,
+      "uri": "data:application/octet-stream;base64,AAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIC/AACAvwAAAAAAAAAAAAAAAAAAAAAAAIA/AAACAAMAAQADAAIAAAADAAQAAQAEAAMAAAAEAAUAAQAFAAQAAAAFAAIAAQACAAUAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJqZGT8AAAAAAAAAAAAAAAAAAAAAmpkZv5qZGb8AAAAAAAAAAAAAAAAAAAAAmpkZPwAAAAAAAABAAACAQAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAA=="
     }
   ],
   "bufferViews": [
@@ -123,27 +123,32 @@
     {
       "buffer": 0,
       "byteOffset": 120,
-      "byteLength": 72
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 192,
-      "byteLength": 72
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 264,
-      "byteLength": 12
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 276,
       "byteLength": 24
     },
     {
       "buffer": 0,
-      "byteOffset": 300,
+      "byteOffset": 148,
       "byteLength": 72
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 220,
+      "byteLength": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 232,
+      "byteLength": 24
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 256,
+      "byteLength": 72
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 144,
+      "byteLength": 2
     }
   ],
   "accessors": [
@@ -170,7 +175,6 @@
       "type": "SCALAR"
     },
     {
-      "bufferView": 2,
       "componentType": 5126,
       "count": 6,
       "type": "VEC3",
@@ -183,7 +187,17 @@
         0,
         1,
         0
-      ]
+      ],
+      "sparse": {
+        "count": 2,
+        "indices": {
+          "bufferView": 7,
+          "componentType": 5121
+        },
+        "values": {
+          "bufferView": 2
+        }
+      }
     },
     {
       "bufferView": 3,

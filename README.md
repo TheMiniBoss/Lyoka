@@ -187,10 +187,24 @@ explicit list. Rust clients can use `Model::sample_with_weights`.
 
 Lyoka applies position and normal deltas before skinning. Geometry without
 base normals gets new face normals. Picking and bounds use the deformed
-vertices. Dense glTF and GLB accessors are supported, with a limit of 12
-million decoded position and normal delta vectors per model. The shader
-derives its tangent basis from UVs. Tangent deltas and sparse accessors are
-unsupported.
+vertices. The shader derives its tangent basis from UVs. Tangent deltas
+are unsupported.
+
+## glTF geometry
+
+The importer reads glTF and GLB triangles, triangle strips and triangle fans.
+It expands strips with alternating winding and fans around their first
+vertex, preserving the source indices for normals, UVs, skinning and morphs.
+Points and lines are unsupported. Each primitive is limited to six million
+expanded triangle vertices.
+
+Sparse accessors can replace entries in an existing array or start from
+zeros. For example, the stretch target in [Gem.gltf](examples/Models/Gem.gltf)
+stores only the two moving tips. Its width target uses a dense array.
+Replacement indices must increase strictly and fit the base count. The loader
+accepts unsigned 8-, 16- and 32-bit indices and validates the ranges before
+decoding. The limit of 12 million position and normal delta vectors per model
+applies after expansion.
 
 ## Surface lighting
 
