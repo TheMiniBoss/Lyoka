@@ -166,6 +166,27 @@ Each adjustment edits the open source document in one undo step. Save
 the file to keep it. Deactivate the plugin in Add-ons and plugins to
 hide its tabs. Restart when prompted to unload the native library.
 
+## Surface lighting
+
+[Surfaces.vk](examples/Surfaces.vk) compares satin, flat color and emission
+under a moving light. Add a Material under a shape or Model to override its
+surface. Imported values persist for unspecified properties.
+
+| Property | Behavior |
+| --- | --- |
+| `unlit` | Use base color and texture without direct light, sky light or emission. Fog, exposure and display effects still apply. |
+| `emissiveColor` | RGB color in `#RRGGBB`. Defaults to black. |
+| `emissiveIntensity` | Nonnegative multiplier in linear color space. Defaults to 1. Values above 1 can trigger bloom. |
+| `emissiveTexture` | sRGB map multiplied by emission color. A new texture on a black emitter defaults to white tint unless a color is specified. |
+| `occlusionTexture` | Red channel controls indirect lighting. A value of zero blocks sky lighting at full strength. |
+| `occlusionStrength` | Fraction from 0 to 1. Defaults to 1. |
+| `normalScale` | Nonnegative scale of the tangent-space normal X and Y channels. Zero disables normal mapping. |
+
+Emission brightens the surface itself. Add a light to illuminate nearby
+objects. glTF and GLB imports read the emission factor, emission and
+occlusion maps, occlusion strength, normal scale, `KHR_materials_unlit`
+and `KHR_materials_emissive_strength`. Textures use the first UV set.
+
 ## Veka scenes
 
 See the [Showroom example](examples/Showroom/Sources/App.vk). The plugin

@@ -1,0 +1,21 @@
+use lyoka
+
+view Surfaces {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 1.2, 6], rotation: [-11, 0, 0], fieldOfView: 38)
+        Environment("Dusk", sky: "#17203C", bloom: 0.65)
+        Entity("Turntable", spin: [0, 45, 0]) {
+            DirectionalLight("Key", rotation: [-35, 15, 0], intensity: 62000, shadows: true)
+        }
+        Plane("Deck", position: [0, -0.65, 0], scale: [10, 1, 5], color: "#394358")
+        Sphere("Lit", position: [-1.7, 0, 0], scale: [1.3, 1.3, 1.3]) {
+            Material("Satin", color: "#36D6CC", roughness: 0.32)
+        }
+        Sphere("Flat", scale: [1.3, 1.3, 1.3]) {
+            Material("Ink", color: "#36D6CC", unlit: true)
+        }
+        Sphere("Glow", position: [1.7, 0, 0], scale: [1.3, 1.3, 1.3]) {
+            Material("Neon", color: "#260E05", emissiveColor: "#FF6127", emissiveIntensity: 3)
+        }
+    }
+}

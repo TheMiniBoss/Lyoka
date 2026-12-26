@@ -88,7 +88,8 @@ pub(super) fn pack(frame: &Frame, vp: Mat4, data: &mut Vec<f32>) -> Vec<Batch> {
         for visible in [true, false] {
             for &(id, on_screen) in &group.ids {
                 if on_screen == visible {
-                    data.extend_from_slice(&original[id * 40..id * 40 + 40]);
+                    let stride = crate::surface::OBJECT_WORDS;
+                    data.extend_from_slice(&original[id * stride..(id + 1) * stride]);
                     count += 1;
                 }
             }

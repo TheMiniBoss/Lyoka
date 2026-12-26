@@ -87,6 +87,23 @@ fn surface(
     }
     mat.metallic = number(node, "metallic", mat.metallic);
     mat.roughness = number(node, "roughness", mat.roughness);
+    if let Some(Value::Bool(unlit)) = node.arg("unlit") {
+        mat.unlit = *unlit;
+    }
+    if let Some(hex) = node.arg("emissiveColor").and_then(Value::as_str) {
+        mat.emissive = linear(hex);
+    } else if node.arg("emissiveTexture").is_some() && mat.emissive == Vec3::ZERO {
+        mat.emissive = Vec3::ONE;
+    }
+    mat.emissive_intensity = number(node, "emissiveIntensity", mat.emissive_intensity);
+    mat.normal_scale = number(node, "normalScale", mat.normal_scale);
+    mat.occlusion_strength = number(node, "occlusionStrength", mat.occlusion_strength);
+    if let Some(path) = node.arg("emissiveTexture").and_then(Value::as_str) {
+        mat.emissive_map = Some(assets.texture(base, path)?);
+    }
+    if let Some(path) = node.arg("occlusionTexture").and_then(Value::as_str) {
+        mat.occlusion = Some(assets.texture(base, path)?);
+    }
     if let Some(path) = node.arg("texture").and_then(Value::as_str) {
         mat.albedo = Some(assets.texture(base, path)?);
     }

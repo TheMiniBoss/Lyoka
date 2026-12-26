@@ -55,3 +55,59 @@ fn radiance_preserves_highlights_and_reuses_data() {
         &assets.environment(dir.path(), "sky.hdr").unwrap()
     ));
 }
+
+#[test]
+fn import_emission_occlusion_normal_scale_and_unlit() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Models");
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for file in ["Vase.bin", "Vase.png"] {
+        fs::copy(source.join(file), root.join(file)).unwrap();
+    }
+    let template = fs::read_to_string(source.join("Vase.gltf")).unwrap();
+    let fixture = template
+        .replacen(
+            '{',
+            r#"{"extensionsUsed":["KHR_materials_emissive_strength","KHR_materials_unlit"],"#,
+            1,
+        )
+        .replace(
+            r#""pbrMetallicRoughness":"#,
+            r#"
+        "emissiveFactor":[0.5,0.25,0.0],
+        "emissiveTexture":{"index":0},
+        "normalTexture":{"index":0,"scale":0.2},
+        "occlusionTexture":{"index":0,"strength":0.75},
+        "extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":3.0}},
+        "pbrMetallicRoughness":"#,
+        );
+    fs::write(root.join("lit.gltf"), &fixture).unwrap();
+    fs::write(
+        root.join("flat.gltf"),
+        fixture.replace(
+            r#""extensions":{"#,
+            r#""extensions":{"KHR_materials_unlit":{},"#,
+        ),
+    )
+    .unwrap();
+    let mut assets = Assets::new(root).unwrap();
+    let mut load = |path| {
+        assets
+            .model(root, path)
+            .unwrap()
+            .meshes(Mat4::IDENTITY)
+            .remove(0)
+            .material
+    };
+    let lit = load("lit.gltf");
+    assert_eq!(lit.emissive.to_array(), [0.5, 0.25, 0.]);
+    assert_eq!(lit.emissive_intensity, 3.);
+    assert_eq!(lit.normal_scale, 0.2);
+    assert_eq!(lit.occlusion_strength, 0.75);
+    assert!(Arc::ptr_eq(
+        lit.emissive_map.as_ref().unwrap(),
+        lit.occlusion.as_ref().unwrap()
+    ));
+    assert!(!lit.unlit);
+    assert!(load("flat.gltf").unlit);
+}
