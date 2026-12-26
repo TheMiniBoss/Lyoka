@@ -3,6 +3,8 @@
 #[derive(Clone, Copy)]
 /// Supported argument shapes and ranges.
 pub enum Kind {
+    /// One finite weight per morph target.
+    Weights,
     /// Nonempty string.
     Text,
     /// Boolean.
@@ -196,7 +198,12 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Model",
-        properties: &[("source", Text), ("animation", Text), ("speed", Intensity)],
+        properties: &[
+            ("source", Text),
+            ("animation", Text),
+            ("speed", Intensity),
+            ("blendShapeWeights", Weights),
+        ],
         required: &["source"],
     },
     Component {

@@ -65,6 +65,7 @@ fn describe(name: &str) -> Result<Json, String> {
             Kind::Resolution => "Integer from 2 to 256",
             Kind::Intensity => "Nonnegative number",
             Kind::Fraction => "Number in [0,1]",
+            Kind::Weights => "One finite number per glTF morph target, in target order",
             Kind::Color => "#RRGGBB",
         };
         json!({"name":key,"required":component.required.contains(key),"inferredWhenNested":*key=="parent","description":description})

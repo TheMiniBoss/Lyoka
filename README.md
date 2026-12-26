@@ -166,6 +166,32 @@ Each adjustment edits the open source document in one undo step. Save
 the file to keep it. Deactivate the plugin in Add-ons and plugins to
 hide its tabs. Restart when prompted to unload the native library.
 
+## Blend shapes and clips
+
+[BlendShapes.vk](examples/BlendShapes.vk) displays two instances of one
+indexed gem. The left gem follows a four-second cubic clip. The right gem
+uses fixed weights for the same two targets, stretch and width.
+
+```vk
+Model("Animated", source: "Models/Gem.gltf", animation: "Pulse")
+Model("Pose", source: "Models/Gem.gltf", blendShapeWeights: [0.5, 0.25])
+```
+
+Weights are additive in glTF target order. Negative values and values above
+one allow extrapolation. Node defaults take precedence over mesh defaults.
+A clip can animate weights, translation, scale and rotation with STEP, LINEAR
+or CUBICSPLINE interpolation. Explicit weights override just the weight tracks.
+Provide one finite value per target on every morphable mesh in the model.
+Meshes without targets stay unchanged. A model with no targets rejects an
+explicit list. Rust clients can use `Model::sample_with_weights`.
+
+Lyoka applies position and normal deltas before skinning. Geometry without
+base normals gets new face normals. Picking and bounds use the deformed
+vertices. Dense glTF and GLB accessors are supported, with a limit of 12
+million decoded position and normal delta vectors per model. The shader
+derives its tangent basis from UVs. Tangent deltas and sparse accessors are
+unsupported.
+
 ## Surface lighting
 
 [Surfaces.vk](examples/Surfaces.vk) compares satin, flat color and emission
@@ -250,7 +276,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.PointLight`, `lyoka.SpotLight`, `lyoka.AreaLight` | `range`, `intensity`, `color`, `temperature`. Spots accept `angle` and areas require `size` |
 | `lyoka.Environment` | `sky`, `hdr` (Radiance), `exposure`, `fog`, `bloom`, `vignette` |
 | `lyoka.Landscape` | Required `size: [width, depth]`, optional `heightmap` (red channel), `height`, `resolution` (2–256), `vegetation` (0–4096), `texture`, `color` |
-| `lyoka.Model` | Required `source` (.gltf or .glb), optional looping `animation` and playback `speed` |
+| `lyoka.Model` | Required `source` (.gltf or .glb), optional looping `animation`, playback `speed` and `blendShapeWeights` |
 | `lyoka.Material` | Required `parent`, optional `color`, `metallic`, `roughness`, `texture`, `metallicRoughnessTexture`, `normalTexture` |
 | `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |
 | `lyoka.Particles` | `count` (0–4096), `speed`, `lifetime`, `radius`, `color` |

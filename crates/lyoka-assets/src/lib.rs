@@ -9,6 +9,7 @@ use std::{
 };
 mod animation;
 mod model;
+mod morph;
 pub use image::Rgb32FImage;
 pub use image::RgbaImage;
 pub use model::Model;

@@ -65,6 +65,9 @@ pub fn vector(value: &Value) -> Option<Vec3> {
 
 fn validate(kind: Kind, value: &Value) -> bool {
     match kind {
+        Kind::Weights => {
+            matches!(value, Value::List(items) if !items.is_empty() && items.iter().all(|v| number(v).is_some()))
+        }
         Kind::Text => value.as_str().is_some_and(|s| !s.trim().is_empty()),
         Kind::Flag => matches!(value, Value::Bool(_)),
         Kind::Vector => vector(value).is_some(),
