@@ -145,6 +145,13 @@ fn manifest_signatures_match_the_catalog() {
         params.iter().map(|(name, _)| name.as_str()).collect()
     };
     for component in COMPONENTS {
+        // `name` reads it first, without a label.
+        let first = fields(get(get(signatures, component.name), "unlabeled"));
+        assert!(
+            matches!(first, [(name, _)] if name == "name"),
+            "{}",
+            component.name
+        );
         let expected: Vec<_> = component
             .properties
             .iter()
