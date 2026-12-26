@@ -369,11 +369,12 @@ fn parallel_rays_and_custom_clip_planes() {
 // Match preview.wgsl's bilinear repeat sampler, including the half-texel
 // offset at UV boundaries. Alpha is linear even when RGB is sRGB.
 fn covered(mat: &lyoka_assets::Material, [u, v]: [f32; 2]) -> bool {
-    if mat.opacity_threshold == 0. {
+    let passes = |alpha: f32| alpha >= mat.opacity_threshold && (!mat.transparent || alpha > 0.);
+    if !mat.transparent && mat.opacity_threshold == 0. {
         return true;
     }
     let Some(map) = &mat.albedo else {
-        return mat.opacity >= mat.opacity_threshold;
+        return passes(mat.opacity);
     };
     let (w, h) = map.dimensions();
     if w == 0 || h == 0 {
@@ -388,7 +389,7 @@ fn covered(mat: &lyoka_assets::Material, [u, v]: [f32; 2]) -> bool {
     let (y, y1, ty) = axis(v, h);
     let alpha = |x, y| f32::from(map.get_pixel(x, y)[3]) / 255.;
     let row = |j| alpha(x, j) * (1. - tx) + alpha(x1, j) * tx;
-    (row(y) * (1. - ty) + row(y1) * ty) * mat.opacity >= mat.opacity_threshold
+    passes((row(y) * (1. - ty) + row(y1) * ty) * mat.opacity)
 }
 
 #[test]
@@ -415,6 +416,10 @@ fn picking_through_a_mask_uses_filtered_alpha_and_inclusive_threshold() {
     assert!(!covered(&mat, [1.25, 0.]));
     mat.opacity_threshold = 0.;
     assert!(covered(&mat, [0.25, 0.5]));
+    mat.transparent = true;
+    assert!(!covered(&mat, [0.25, 0.5]));
+    assert!(covered(&mat, [0.75, 0.5]));
+    mat.transparent = false;
     mat.opacity_threshold = 0.25;
     scene.materials.insert(0, mat);
     let hit = |x| {

@@ -21,6 +21,7 @@ struct Object {
     normal_scale: f32,
     opacity: f32,
     opacity_threshold: f32,
+    transparent: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> objects: array<Object>;
@@ -171,7 +172,7 @@ fn decode_srgb(srgb:vec3f)->vec3f {
         let haze=environment(-eye)+0.4*scatter*frame.radiance.rgb;
         result=mix(result,haze,1.-exp(-frame.effects.z*select(distance(frame.eye.xyz,v.world),abs(dot(frame.eye.xyz-v.world,eye)),parallel)));
     }
-    return vec4f(result,1.);
+    return vec4f(result,select(1.,albedo.a*obj.opacity,obj.transparent!=0.));
 }
 @vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
     return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);

@@ -1,0 +1,20 @@
+use lyoka
+
+view Layers {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 6], orthographicHeight: 4)
+        Environment("Night", sky: "#151935")
+        Sphere("Pearl", position: [0, 0, -1.5], scale: [2.4, 2.4, 2.4]) {
+            Material("Porcelain", color: "#DAD9FF", roughness: 0.3)
+        }
+        DirectionalLight("Key", rotation: [-35, 25, 0], intensity: 62000)
+        Entity("Slide", position: [-1, 0, 0.5], moveTo: [1, 0, 0.5], duration: 3, looping: true, autoreverses: true, smooth: true) {
+            Plane("Amber", rotation: [90, 0, 0], scale: [2, 1, 2.8]) {
+                Material("Orange tint", transparent: true, opacity: 0.55, unlit: true, color: "#FF7428")
+            }
+        }
+        Plane("Azure", rotation: [90, 0, 0], scale: [3.5, 1, 1.4]) {
+            Material("Blue tint", transparent: true, opacity: 0.65, unlit: true, color: "#16BEFF")
+        }
+    }
+}

@@ -70,3 +70,22 @@ view Demo {
         );
     }
 }
+
+#[test]
+fn layers_keep_their_tint_while_moving() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&root).unwrap();
+    let source = include_str!("../../../examples/Layers.vk");
+    let mut sample = |t| runtime::load(source, &root, &mut assets, t).unwrap();
+    let first = sample(0.);
+    let last = sample(3.);
+    assert_ne!(first.objects[1].world, last.objects[1].world);
+    for f in [first, last] {
+        assert_eq!(f.draw_count(), 3);
+        assert!(!f.materials[&0].transparent);
+        assert!(f.materials[&1].transparent && f.materials[&2].transparent);
+        assert_eq!(f.materials[&1].opacity, 0.55);
+        assert_eq!(f.materials[&2].opacity, 0.65);
+    }
+    assert!(scene::parse(&source.replace("transparent: true", "transparent: 1")).is_err());
+}

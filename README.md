@@ -175,7 +175,8 @@ surface. Imported values persist for unspecified properties.
 | Property | Behavior |
 | --- | --- |
 | `opacityThreshold` | Discard samples whose texture alpha times opacity is below this value (0 to 1). Default 0 keeps the entire surface. |
-| `opacity` | Mask multiplier from 0 to 1, default 1. Only affects surfaces with a positive threshold. |
+| `transparent` | Blend with the scene behind the surface. Defaults to false for new materials and true for imported glTF BLEND. |
+| `opacity` | Multiply texture alpha by this value (0 to 1, default 1) when blending or testing a threshold. |
 | `unlit` | Use base color and texture without direct light, sky light or emission. Fog, exposure and display effects still apply. |
 | `emissiveColor` | RGB color in `#RRGGBB`. Defaults to black. |
 | `emissiveIntensity` | Nonnegative multiplier in linear color space. Defaults to 1. Values above 1 can trigger bloom. |
@@ -193,8 +194,20 @@ For a cutout, add `Material("Leaves", texture:"leaves.png", opacityThreshold:0.5
 to a shape. Use a PNG with an alpha channel. This produces solid pixels and
 holes in the color pass, directional shadows and visual picking. Physics
 colliders keep their original shape. glTF MASK uses the base color factor's
-alpha and defaults to a cutoff of 0.5. OPAQUE ignores alpha. BLEND and
-partial transmission through glass are unsupported.
+alpha and defaults to a cutoff of 0.5. OPAQUE ignores alpha.
+
+[Layers.vk](examples/Layers.vk) slides a translucent panel over a second
+panel and a solid sphere. Use `Material("Tint", transparent:true, opacity:0.4)`
+for a 40% layer. The renderer draws opaque and masked objects first, then
+blends transparent instances from far to near in linear HDR, before tone
+mapping. Transparent surfaces receive lighting and shadows, but do not
+cast solid shadows or write depth. Picking skips zero-alpha samples.
+With a threshold, surviving samples still blend.
+
+Sorting uses the view depth of each instance’s bounds center. Intersecting
+objects and triangles within one mesh can appear in the wrong order. Both
+faces of a closed mesh contribute. Use a single plane for a thin pane.
+Refraction and colored shadow transmission are unsupported.
 
 ## Veka scenes
 

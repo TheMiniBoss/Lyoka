@@ -19,6 +19,8 @@ pub type Vertex = [f32; 8];
 /// Metallic-roughness surface parameters in linear color space.
 #[derive(Clone)]
 pub struct Material {
+    /// Composite base alpha over the background after opaque draws.
+    pub transparent: bool,
     /// Linear multiplier for base texture alpha.
     pub opacity: f32,
     /// Discard samples below this value. Zero keeps all samples.
@@ -53,6 +55,7 @@ pub struct Material {
 impl Default for Material {
     fn default() -> Self {
         Self {
+            transparent: false,
             opacity: 1.,
             opacity_threshold: 0.,
             color: Vec3::ONE,
