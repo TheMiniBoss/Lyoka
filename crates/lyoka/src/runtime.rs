@@ -212,7 +212,7 @@ impl Playback {
             let node = &entry.declaration;
             let world = entry.world;
             let shape = match node.name.as_str() {
-                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
+                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" | "lyoka.Joint" => {
                     continue;
                 }
                 "lyoka.Landscape" => {

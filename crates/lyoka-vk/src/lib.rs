@@ -84,6 +84,10 @@ fn validate(kind: Kind, value: &Value) -> bool {
         }
         Kind::Intensity => number(value).is_some_and(|v| v >= 0.0),
         Kind::Fraction => number(value).is_some_and(|v| (0.0..=1.0).contains(&v)),
+        Kind::Signed => number(value).is_some(),
+        Kind::Interval => {
+            matches!(value, Value::List(items) if items.len()==2 && matches!((number(&items[0]),number(&items[1])),(Some(a),Some(b)) if a<b))
+        }
         Kind::Color => value
             .as_str()
             .and_then(|s| s.strip_prefix('#'))
@@ -192,5 +196,81 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
                 .map_err(|e| (index, format!("{id}: {e}")))?;
         }
     }
+    if children.iter().any(|d| d.name == "lyoka.Joint") {
+        let bodies = children
+            .iter()
+            .filter(|d| d.name == "lyoka.RigidBody")
+            .filter_map(|d| d.arg("parent")?.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        for (index, d) in children
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.name == "lyoka.Joint")
+        {
+            validate_joint(d, &bodies)
+                .map_err(|e| (index, format!("{}: {e}", name(d).unwrap_or("Joint"))))?;
+        }
+    }
     Ok(BuiltScene { scene, entities })
+}
+
+fn validate_joint(d: &ChildView, bodies: &std::collections::HashSet<&str>) -> Result<(), String> {
+    let text = |key| d.arg(key).and_then(Value::as_str).unwrap_or_default();
+    let kind = text("kind");
+    let a = text("bodyA");
+    let b = text("bodyB");
+    if a == b {
+        return Err("joint endpoints must be distinct".into());
+    }
+    for target in [a, b] {
+        if !bodies.contains(target) {
+            return Err(format!("expected a shape with a RigidBody: {target}"));
+        }
+    }
+    let motor = matches!(kind, "hinge" | "slider");
+    if !matches!(
+        kind,
+        "fixed" | "ball" | "hinge" | "slider" | "spring" | "rope"
+    ) {
+        return Err(format!("unknown joint kind {kind}"));
+    }
+    for key in [
+        "axis",
+        "limits",
+        "motorSpeed",
+        "maxForce",
+        "length",
+        "stiffness",
+        "damping",
+    ] {
+        let valid = match key {
+            "length" => matches!(kind, "spring" | "rope"),
+            "stiffness" | "damping" => kind == "spring",
+            _ => motor,
+        };
+        if d.arg(key).is_some() && !valid {
+            return Err(format!("{key} is not valid for {kind}"));
+        }
+    }
+    if matches!(kind, "spring" | "rope") && d.arg("length").is_none() {
+        return Err(format!("{kind} requires length"));
+    }
+    if d.arg("maxForce").is_some() && d.arg("motorSpeed").is_none() {
+        return Err("maxForce requires motorSpeed".into());
+    }
+    if d.arg("axis")
+        .and_then(vector)
+        .is_some_and(|axis| axis.try_normalize().is_none())
+    {
+        return Err("expected nonzero axis".into());
+    }
+    if kind == "hinge"
+        && let Some(Value::List(bounds)) = d.arg("limits")
+        && bounds
+            .iter()
+            .any(|v| number(v).is_some_and(|n| n.abs() > 180.))
+    {
+        return Err("hinge limits must be within -180 to 180 degrees".into());
+    }
+    Ok(())
 }

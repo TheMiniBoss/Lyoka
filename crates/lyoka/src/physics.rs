@@ -98,6 +98,58 @@ pub(crate) fn simulate(
     Ok(())
 }
 
+fn joint(d: &lyoka_vk::ChildView) -> Result<rapier3d::prelude::GenericJoint, String> {
+    use rapier3d::prelude::{
+        FixedJointBuilder, GenericJoint, JointAxis, PrismaticJointBuilder, RevoluteJointBuilder,
+        RopeJointBuilder, SphericalJointBuilder, SpringJointBuilder,
+    };
+    let vector = |key, default| vec3(d.arg(key).and_then(lyoka_vk::vector).unwrap_or(default));
+    let axis = || {
+        vector("axis", Vec3::X)
+            .try_normalize()
+            .ok_or("invalid joint axis")
+    };
+    let kind = d
+        .arg("kind")
+        .and_then(Value::as_str)
+        .ok_or("missing joint kind")?;
+    let mut joint: GenericJoint = match kind {
+        "fixed" => FixedJointBuilder::new().into(),
+        "ball" => SphericalJointBuilder::new().into(),
+        "hinge" => RevoluteJointBuilder::new(axis()?).into(),
+        "slider" => PrismaticJointBuilder::new(axis()?).into(),
+        "rope" => RopeJointBuilder::new(number(d, "length", 1.)).into(),
+        "spring" => SpringJointBuilder::new(
+            number(d, "length", 1.),
+            number(d, "stiffness", 100.),
+            number(d, "damping", 5.),
+        )
+        .into(),
+        _ => return Err(format!("unsupported joint {kind}")),
+    };
+    joint
+        .set_local_anchor1(vector("anchorA", Vec3::ZERO))
+        .set_local_anchor2(vector("anchorB", Vec3::ZERO))
+        .set_contacts_enabled(matches!(d.arg("collisions"), Some(Value::Bool(true))));
+    let (dof, factor) = if kind == "hinge" {
+        (JointAxis::AngX, 1_f32.to_radians())
+    } else {
+        (JointAxis::LinX, 1.)
+    };
+    if let Some(Value::List(bounds)) = d.arg("limits") {
+        let bound = |i: usize| bounds[i].as_number().unwrap() as f32 * factor;
+        joint.set_limits(dof, [bound(0), bound(1)]);
+    }
+    if d.arg("motorSpeed").is_some() {
+        // Use the simulation frequency as velocity gain. maxForce still bounds acceleration.
+        joint.set_motor_velocity(dof, number(d, "motorSpeed", 0.) * factor, 120.);
+        if d.arg("maxForce").is_some() {
+            joint.set_motor_max_force(dof, number(d, "maxForce", 0.));
+        }
+    }
+    Ok(joint)
+}
+
 fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, String> {
     let mut world = PhysicsWorld::default();
     world.integration_parameters.dt = 1. / 120.;
@@ -177,6 +229,29 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         if bodies.insert(i, (handle, scale)).is_some() {
             return Err(format!("duplicate body on {target}"));
         }
+    }
+    for node in scene
+        .nodes
+        .iter()
+        .filter(|n| n.declaration.name == "lyoka.Joint")
+    {
+        let d = &node.declaration;
+        let endpoint = |key| {
+            let target = d
+                .arg(key)
+                .and_then(Value::as_str)
+                .ok_or("missing joint endpoint")?;
+            ids.get(target)
+                .and_then(|i| bodies.get(i))
+                .map(|(h, _)| *h)
+                .ok_or_else(|| {
+                    format!(
+                        "{}: no active rigid body on {target}",
+                        name(d).unwrap_or("Joint")
+                    )
+                })
+        };
+        world.insert_impulse_joint(endpoint("bodyA")?, endpoint("bodyB")?, joint(d)?);
     }
     if !bodies.is_empty() {
         let landscapes = scene

@@ -1,0 +1,25 @@
+use lyoka
+
+view Mechanisms {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 1, 8], orthographicHeight: 5)
+        Environment("Studio", sky: "#DCE7FA")
+        DirectionalLight("Key", rotation: [-35, 25, 0], intensity: 52000)
+        Cube("Rail", position: [0, 2.5, 0], scale: [6, 0.18, 0.4], color: "#394663") {
+            RigidBody("Mount")
+        }
+        Cube("Arm", position: [-2, 1.5, 0], scale: [0.2, 2, 0.3], color: "#287BDB") {
+            RigidBody("ArmBody", dynamic: true, velocity: [2.4, 0, 0])
+            Sphere("Bob", position: [0, -0.5, 0], scale: [3, 0.3, 2], color: "#FF8844")
+        }
+        Joint("Pivot", kind: "hinge", bodyA: "Rail", bodyB: "Arm", anchorA: [-2, 0, 0], anchorB: [0, 1, 0], axis: [0, 0, 1], limits: [-65, 65])
+        Sphere("Weight", position: [0, 1.5, 0], scale: [0.7, 0.7, 0.7], color: "#22AD96") {
+            RigidBody("WeightBody", dynamic: true)
+        }
+        Joint("Suspension", kind: "spring", bodyA: "Rail", bodyB: "Weight", length: 1, stiffness: 18, damping: 0.9)
+        Cube("Shuttle", position: [2, 1, 0], scale: [0.6, 0.6, 0.6], color: "#AB64E2") {
+            RigidBody("ShuttleBody", dynamic: true)
+        }
+        Joint("Guide", kind: "slider", bodyA: "Rail", bodyB: "Shuttle", anchorA: [2, -1.5, 0], axis: [1, 0, 0], limits: [-0.75, 0.75], motorSpeed: 0.5, maxForce: 20)
+    }
+}
