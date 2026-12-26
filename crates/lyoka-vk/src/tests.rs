@@ -23,6 +23,10 @@ fn rejects_invalid_particle_cones() {
         ("spread", Value::Int(361)),
         ("direction", xyz(0, 0, 0)),
         ("gravity", Value::Int(0)),
+        ("delay", Value::Int(-1)),
+        ("burst", Value::Int(1)),
+        ("endColor", "orange".into()),
+        ("endRadius", Value::Int(-1)),
     ] {
         let jet = node("Particles", "Jet", &[(key, value)]);
         assert!(build(&[jet]).err().unwrap().contains(key));

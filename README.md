@@ -180,6 +180,13 @@ Omitting spread preserves the original fountain with its axial speed.
 `gravity` sets local acceleration in m/s² and defaults to `[0, -9.81, 0]`.
 Rotate the emitter to turn both the jet and its gravity.
 
+Set `burst: true` to launch all particles together once per scene playback.
+`delay` postpones either a burst or a continuous emitter by that many seconds.
+In Jets.vk the burst starts at 0.25 s and disappears at 1.45 s. Seek back
+to replay it. Each particle blends toward `endColor` in linear RGB and
+interpolates its radius toward `endRadius` in local units. Without these
+options, particles keep their initial color and shrink as before.
+
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
