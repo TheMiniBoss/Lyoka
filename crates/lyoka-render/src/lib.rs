@@ -128,18 +128,29 @@ fn inverse(matrix: Mat4) -> Result<Mat4, String> {
 }
 
 impl Frame {
-    /// Opaque draws before camera culling. Identical vertex buffers share a batch.
+    /// Color draws before culling. Each transparent layer draws separately.
     pub fn draw_count(&self) -> usize {
         let meshes = self
             .meshes
             .iter()
+            .filter(|m| !m.material.transparent)
             .map(|m| m.vertices.as_ptr())
             .collect::<std::collections::HashSet<_>>();
-        meshes.len()
-            + Primitive::ALL
-                .into_iter()
-                .filter(|s| self.objects.iter().any(|o| o.shape == *s))
-                .count()
+        let mut opaque = [false; Primitive::ALL.len()];
+        let mut count = meshes.len()
+            + self
+                .meshes
+                .iter()
+                .filter(|m| m.material.transparent)
+                .count();
+        for (i, obj) in self.objects.iter().enumerate() {
+            if self.materials.get(&i).is_some_and(|m| m.transparent) {
+                count += 1;
+            } else {
+                opaque[obj.shape as usize] = true;
+            }
+        }
+        count + opaque.into_iter().filter(|used| *used).count()
     }
 
     /// Triangle-list vertices before culling, counting every instance.
@@ -226,6 +237,7 @@ pub struct Renderer {
     device: w::Device,
     queue: w::Queue,
     pipeline: w::RenderPipeline,
+    blend: w::RenderPipeline,
     shadow: w::RenderPipeline,
     post: w::RenderPipeline,
     native_post: w::RenderPipeline,
@@ -303,6 +315,24 @@ impl Renderer {
             cache: None,
         };
         let pipeline = device.create_render_pipeline(&descriptor);
+        // Blend linear HDR before MSAA resolve and tone mapping. Preserve
+        // opaque depth and accumulate coverage for the sky in mapped().
+        let blend = device.create_render_pipeline(&w::RenderPipelineDescriptor {
+            label: Some("Translucent surfaces"),
+            fragment: Some(w::FragmentState {
+                targets: &[Some(w::ColorTargetState {
+                    format: HDR,
+                    blend: Some(w::BlendState::ALPHA_BLENDING),
+                    write_mask: w::ColorWrites::ALL,
+                })],
+                ..descriptor.fragment.clone().unwrap()
+            }),
+            depth_stencil: Some(w::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..descriptor.depth_stencil.clone().unwrap()
+            }),
+            ..descriptor.clone()
+        });
         let build_post = |entry, format: w::TextureFormat| {
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some("HDR resolve"),
@@ -356,6 +386,7 @@ impl Renderer {
             device,
             queue,
             pipeline,
+            blend,
             shadow,
             post,
             native_post,
@@ -495,40 +526,47 @@ impl Renderer {
                 .map_or(&[0.0, 0.0, 0.0][..], |e| e.as_raw().as_slice()),
             w::BufferUsages::STORAGE,
         );
-        let group = d.create_bind_group(&w::BindGroupDescriptor {
-            label: None,
-            layout: &self.pipeline.get_bind_group_layout(0),
-            entries: &[
-                w::BindGroupEntry {
-                    binding: 0,
-                    resource: camera.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: models.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 2,
-                    resource: pixels.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 3,
-                    resource: w::BindingResource::TextureView(&map),
-                },
-                w::BindGroupEntry {
-                    binding: 4,
-                    resource: local.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 5,
-                    resource: lists.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 6,
-                    resource: environment.as_entire_binding(),
-                },
-            ],
-        });
+        let scene_group = |pipeline: &w::RenderPipeline| {
+            d.create_bind_group(&w::BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &[
+                    w::BindGroupEntry {
+                        binding: 0,
+                        resource: camera.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 1,
+                        resource: models.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 2,
+                        resource: pixels.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 3,
+                        resource: w::BindingResource::TextureView(&map),
+                    },
+                    w::BindGroupEntry {
+                        binding: 4,
+                        resource: local.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 5,
+                        resource: lists.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 6,
+                        resource: environment.as_entire_binding(),
+                    },
+                ],
+            })
+        };
+        let group = scene_group(&self.pipeline);
+        let blend_group = batches
+            .last()
+            .filter(|b| b.transparent)
+            .map(|_| scene_group(&self.blend));
         let size = w::Extent3d {
             width,
             height,
@@ -587,10 +625,16 @@ impl Renderer {
         let depth = texture(DEPTH, SAMPLES, render).create_view(&Default::default());
         let mut encoder = d.create_command_encoder(&Default::default());
         let draw = |pass: &mut w::RenderPass<'_>, shadow: bool| {
+            let mut blending = false;
             for b in &batches {
                 let ids = b.instances(shadow);
                 if ids.is_empty() {
                     continue;
+                }
+                if b.transparent && !blending {
+                    pass.set_pipeline(&self.blend);
+                    pass.set_bind_group(0, blend_group.as_ref().unwrap(), &[]);
+                    blending = true;
                 }
                 match b.shape {
                     batch::Shape::Primitive(shape) => {

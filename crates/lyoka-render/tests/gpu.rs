@@ -138,3 +138,52 @@ fn cutout_reveals_the_next_surface_without_writing_depth() {
         });
     }
 }
+
+#[test]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
+fn translucent_layers_mix_in_linear_space_and_obey_opaque_depth() {
+    use lyoka_render::Material;
+    let renderer = Renderer::new().unwrap();
+    let sample = |reverse: bool| {
+        let mut scene = Frame::default();
+        let mut layers = [
+            (1., Vec3::X, true),
+            (0., Vec3::Y, true),
+            (-1., Vec3::Z, false),
+            (-2., Vec3::ONE, true),
+        ];
+        if reverse {
+            layers.reverse()
+        }
+        for (i, (z, color, transparent)) in layers.into_iter().enumerate() {
+            scene.objects.push(Object {
+                shape: Primitive::Plane,
+                world: Mat4::from_translation(Vec3::Z * z)
+                    * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                color,
+            });
+            scene.materials.insert(
+                i,
+                Material {
+                    color,
+                    unlit: true,
+                    opacity: 0.5,
+                    transparent,
+                    ..Default::default()
+                },
+            );
+        }
+        let bytes = renderer.rgba(&scene, 65, 65).unwrap();
+        let i = (32 * 65 + 32) * 4;
+        [bytes[i], bytes[i + 1], bytes[i + 2]]
+    };
+    let rgb = sample(false);
+    assert_eq!(rgb, sample(true));
+    // Half red over half green over solid blue = (0.5, 0.25, 0.25) before sRGB.
+    for (value, expected) in rgb.into_iter().zip([188, 137, 137]) {
+        assert!(value.abs_diff(expected) <= 2, "{rgb:?}");
+    }
+}

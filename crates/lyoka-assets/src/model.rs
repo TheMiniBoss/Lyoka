@@ -105,13 +105,13 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
             let surface = primitive.material();
             use gltf::material::AlphaMode;
             let opacity_threshold = match surface.alpha_mode() {
-                AlphaMode::Opaque => 0.,
+                AlphaMode::Opaque | AlphaMode::Blend => 0.,
                 AlphaMode::Mask => surface.alpha_cutoff().unwrap_or(0.5),
-                AlphaMode::Blend => return Err("glTF BLEND requires translucent rendering".into()),
             };
             let pbr = surface.pbr_metallic_roughness();
             let [r, g, b, opacity] = pbr.base_color_factor();
             let material = Material {
+                transparent: surface.alpha_mode() == AlphaMode::Blend,
                 opacity,
                 opacity_threshold,
                 color: Vec3::new(r, g, b),

@@ -51,7 +51,8 @@
             unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", metallic: "0 to 1", roughness: "0 to 1", texture: "text",
-                opacityThreshold: "0 to 1, discard lower alpha", opacity: "0 to 1, mask multiplier",
+                transparent: "true to blend layers",
+                opacityThreshold: "0 to 1, discard lower alpha", opacity: "0 to 1, alpha multiplier",
                 metallicRoughnessTexture: "text", normalTexture: "text", normalScale: "0 or more",
                 unlit: "true or false", emissiveColor: "#RRGGBB", emissiveIntensity: "0 or more",
                 emissiveTexture: "text", occlusionTexture: "text", occlusionStrength: "0 to 1", parent: "text",

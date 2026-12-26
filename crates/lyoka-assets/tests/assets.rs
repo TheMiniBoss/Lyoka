@@ -123,21 +123,18 @@ fn gltf_masks_preserve_alpha_and_respect_mode() {
     let template = fs::read_to_string(source.join("Vase.gltf")).unwrap();
     let mut assets = Assets::new(root).unwrap();
     for (mode, cutoff, expected) in [
-        ("MASK", "", Some(0.5)),
-        ("MASK", r#""alphaCutoff":0.2,"#, Some(0.2)),
-        ("OPAQUE", r#""alphaCutoff":0.9,"#, Some(0.)),
-        ("BLEND", "", None),
+        ("MASK", "", 0.5),
+        ("MASK", r#""alphaCutoff":0.2,"#, 0.2),
+        ("OPAQUE", r#""alphaCutoff":0.9,"#, 0.),
+        ("BLEND", "", 0.),
     ] {
         let path = format!("{mode}{}.gltf", cutoff.len());
         let src=template.replace(r#""pbrMetallicRoughness": {"#,&format!(r#""alphaMode":"{mode}",{cutoff}"pbrMetallicRoughness": {{"baseColorFactor":[1,1,1,0.4],"#));
         fs::write(root.join(&path), src).unwrap();
         let model = assets.model(root, &path);
-        if let Some(threshold) = expected {
-            let mat = model.unwrap().meshes(Mat4::IDENTITY).remove(0).material;
-            assert_eq!(mat.opacity, 0.4);
-            assert_eq!(mat.opacity_threshold, threshold);
-        } else {
-            assert!(model.err().unwrap().contains("BLEND"))
-        }
+        let mat = model.unwrap().meshes(Mat4::IDENTITY).remove(0).material;
+        assert_eq!(mat.opacity, 0.4);
+        assert_eq!(mat.opacity_threshold, expected);
+        assert_eq!(mat.transparent, mode == "BLEND");
     }
 }

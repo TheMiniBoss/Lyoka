@@ -206,6 +206,7 @@ pub const COMPONENTS: &[Component] = &[
             ("metallic", Fraction),
             ("roughness", Fraction),
             ("texture", Text),
+            ("transparent", Flag),
             ("opacityThreshold", Fraction),
             ("opacity", Fraction),
             ("metallicRoughnessTexture", Text),

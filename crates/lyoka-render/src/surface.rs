@@ -74,7 +74,7 @@ impl Surfaces {
             material.normal_scale,
             material.opacity,
             material.opacity_threshold,
-            0.,
+            u8::from(material.transparent) as f32,
             0.,
         ]);
         debug_assert!(self.data.len().is_multiple_of(OBJECT_WORDS));

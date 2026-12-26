@@ -99,6 +99,9 @@ fn surface(
         mat.emissive = Vec3::ONE;
     }
     mat.emissive_intensity = number(node, "emissiveIntensity", mat.emissive_intensity);
+    if let Some(Value::Bool(value)) = node.arg("transparent") {
+        mat.transparent = *value;
+    }
     mat.opacity = number(node, "opacity", mat.opacity);
     mat.opacity_threshold = number(node, "opacityThreshold", mat.opacity_threshold);
     mat.normal_scale = number(node, "normalScale", mat.normal_scale);

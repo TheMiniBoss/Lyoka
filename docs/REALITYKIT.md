@@ -24,7 +24,7 @@ stretches its end caps. All three support color and Material children.
 | Input | CPU triangle ray queries, UVs and bounds (#8) | Input targets, hover, selection, gestures, drag constraints, event routing |
 | Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
 | Models | glTF and GLB, opaque meshes, primitives, CPU skinning | Additional primitives, editable geometry, morphs, subdivision, USD interchange |
-| Materials | [Opacity threshold](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/opacitythreshold), glTF MASK, PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Alpha blending, custom shaders, video and image surfaces |
+| Materials | [Opacity threshold](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/opacitythreshold), glTF MASK and BLEND, [transparent layers](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/blending-swift.enum), PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Order-independent transparency, refraction, custom shaders, video and image surfaces |
 | Mesh generation | Cube, sphere, plane, cylinder, cone, capsule | Rounded boxes, extruded text |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
 | Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field and stereo |
