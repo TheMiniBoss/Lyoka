@@ -1,8 +1,11 @@
+use crate::scene::ContactEvent;
 use crate::{runtime::number, scene::Scene};
 use lyoka_core::{Mat4, Quat, Vec3};
 use lyoka_vk::{Value, name};
+use rapier3d::prelude::{ActiveEvents, ChannelEventCollector, Group, InteractionGroups};
 use rapier3d::prelude::{ColliderBuilder, PhysicsWorld, RigidBodyBuilder, RigidBodyHandle, Vector};
 use std::collections::HashMap;
+use std::sync::mpsc::channel;
 
 fn vec3(v: Vec3) -> Vector {
     Vector::new(v.x, v.y, v.z)
@@ -13,6 +16,7 @@ pub(crate) struct Simulation {
     bodies: HashMap<usize, (RigidBodyHandle, Vec3)>,
     ids: HashMap<String, usize>,
     step: u32,
+    observe: bool,
 }
 
 pub(crate) fn simulate(
@@ -32,11 +36,36 @@ pub(crate) fn simulate(
     let Simulation {
         world, bodies, ids, ..
     } = simulation;
+    scene.contacts.clear();
+    scene.dropped_contacts = 0;
     if bodies.is_empty() || step == 0 {
         return Ok(());
     }
-    for _ in simulation.step..step {
-        world.step();
+    if simulation.observe && step > simulation.step {
+        let (send, events) = channel();
+        let collector = ChannelEventCollector::new(send, channel().0, channel().0);
+        for tick in simulation.step + 1..=step {
+            world.step_with_events(&(), &collector);
+            for event in events.try_iter() {
+                let a = world.colliders[event.collider1()].user_data as usize;
+                let b = world.colliders[event.collider2()].user_data as usize;
+                if scene.contacts.len() == crate::EVENT_CAPACITY {
+                    scene.contacts.pop_front();
+                    scene.dropped_contacts += 1;
+                }
+                scene.contacts.push_back(ContactEvent {
+                    first: a.min(b),
+                    second: a.max(b),
+                    step: tick,
+                    started: event.started(),
+                    sensor: event.sensor(),
+                });
+            }
+        }
+    } else {
+        for _ in simulation.step..step {
+            world.step();
+        }
     }
     simulation.step = step;
     let mut changes = HashMap::new();
@@ -74,6 +103,7 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
     world.integration_parameters.dt = 1. / 120.;
     let mut bodies = HashMap::new();
     let mut ids = HashMap::new();
+    let mut observe = false;
     for (i, node) in scene.nodes.iter().enumerate() {
         ids.insert(name(&node.declaration)?.to_owned(), i);
     }
@@ -120,10 +150,26 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         if mass <= 0. {
             return Err("mass must be positive".into());
         }
+        let sensor = matches!(d.arg("sensor"), Some(Value::Bool(true)));
+        let reports = sensor || matches!(d.arg("contactEvents"), Some(Value::Bool(true)));
+        observe |= reports;
+        let group = Group::from_bits_retain(number(d, "collisionGroup", 1.) as u32);
+        let mask = Group::from_bits_retain(number(d, "collisionMask", 65535.) as u32);
+        let groups = InteractionGroups::all()
+            .with_memberships(group)
+            .with_filter(mask);
         let (handle, _) = world.insert(
             body.translation(vec3(pos))
                 .rotation(vec3(rot.to_scaled_axis())),
             collider
+                .user_data(i as u128)
+                .sensor(sensor)
+                .collision_groups(groups)
+                .active_events(if reports {
+                    ActiveEvents::COLLISION_EVENTS
+                } else {
+                    ActiveEvents::empty()
+                })
                 .mass(mass)
                 .restitution(number(d, "restitution", 0.1))
                 .friction(number(d, "friction", 0.6)),
@@ -133,7 +179,12 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         }
     }
     if !bodies.is_empty() {
-        for mesh in terrain {
+        let landscapes = scene
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.declaration.name == "lyoka.Landscape");
+        for (mesh, (index, _)) in terrain.iter().zip(landscapes) {
             let vertices = mesh
                 .vertices
                 .iter()
@@ -144,7 +195,12 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
                 .map(|i| [i, i + 1, i + 2])
                 .collect();
             let collider = ColliderBuilder::trimesh(vertices, faces).map_err(|e| e.to_string())?;
-            world.insert(RigidBodyBuilder::fixed(), collider);
+            world.insert(
+                RigidBodyBuilder::fixed(),
+                collider
+                    .user_data(index as u128)
+                    .collision_groups(InteractionGroups::all().with_memberships(Group::GROUP_1)),
+            );
         }
     }
     Ok(Simulation {
@@ -152,6 +208,7 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         bodies,
         ids,
         step: 0,
+        observe,
     })
 }
 

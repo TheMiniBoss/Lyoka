@@ -42,6 +42,35 @@ fn data(reply: &Value) -> Value {
 }
 
 #[test]
+fn mcp_reports_trigger_and_impact_names_and_filters_past_steps() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let replies = rpc(
+        &root,
+        &[
+            tool(
+                1,
+                "simulate_scene",
+                json!({"path":"Checkpoint.vk","time":1}),
+            ),
+            tool(
+                2,
+                "simulate_scene",
+                json!({"path":"Checkpoint.vk","time":1,"since":0.75}),
+            ),
+        ],
+    );
+    let all = data(&replies[0]);
+    assert_eq!(all["contacts"][0]["first"], "Checkpoint");
+    assert_eq!(all["contacts"][0]["second"], "Ball");
+    assert_eq!(all["contacts"][0]["kind"], "began");
+    assert_eq!(all["contacts"][1]["kind"], "ended");
+    assert_eq!(all["droppedContacts"], 0);
+    let recent = data(&replies[1]);
+    assert_eq!(recent["contacts"][0]["first"], "Floor");
+    assert_eq!(recent["contacts"][0]["sensor"], false);
+}
+
+#[test]
 fn animation_events_exclude_old_boundaries_and_group_loops() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let sample = |since, time| {

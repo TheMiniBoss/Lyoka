@@ -15,7 +15,7 @@ fn tools() -> Json {
     json!([
         {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
         {"name":"inspect_model","description":"Inspect a glTF or GLB under the project root.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}},
-        {"name":"simulate_scene","description":"Sample transforms and animation transitions through time in seconds. Optional since excludes earlier events and the lower boundary.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"since":{"type":"number","minimum":0,"maximum":60}},"required":["path"],"additionalProperties":false}},
+        {"name":"simulate_scene","description":"Sample transforms, contacts and animation transitions through time in seconds. Optional since excludes earlier events and the lower boundary.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"since":{"type":"number","minimum":0,"maximum":60}},"required":["path"],"additionalProperties":false}},
         {"name":"profile_scene","description":"Measure wall time including GPU readback, excluding PNG encoding.","inputSchema":{"type":"object","properties":{"path":path,"width":size,"height":size,"time":time,"iterations":{"type":"integer","minimum":1,"maximum":60,"default":5}},"required":["path"],"additionalProperties":false}},
         {"name":"get_gpu_info","description":"Identify the device and backend used by this server for previews.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
         {"name":"get_scene_stats","description":"Count declarations, submitted primitive vertices and triangles, and estimated draw calls without using a GPU.","inputSchema":file},
@@ -50,6 +50,7 @@ fn describe(name: &str) -> Result<Json, String> {
     let fields = COMMON.iter().chain(component.properties).map(|(key,kind)| {
         let description = match kind {
             Kind::Text => "Nonempty text",
+            Kind::Bits => "Integer bit set from 0 to 65535",
             Kind::Flag => "Boolean",
             Kind::Vector if *key=="spin" => "[x,y,z] degrees per second",
             Kind::Vector if *key=="rotateTo" => "Target rotation in degrees",
@@ -263,7 +264,13 @@ impl Preview {
                             };
                             json!({"name":event.entity,"time":event.time,"kind":kind,"count":count})
                         }).collect::<Vec<_>>();
-                        json!({"time":time,"nodes":nodes,"animationEvents":events,"instances":frame.objects.len()+frame.meshes.len()})
+                        let lower = since.map_or(0, |t| (t * 120.).round() as u32);
+                        let contacts=scene.contacts.iter().filter(|event|event.step>lower).map(|event|{
+                            let label=|i:usize|lyoka_vk::name(&scene.nodes[i].declaration).ok();
+                            json!({"first":label(event.first),"second":label(event.second),"sensor":event.sensor,
+                                "kind":if event.started{"began"}else{"ended"},"time":event.step as f64/120.})
+                        }).collect::<Vec<_>>();
+                        json!({"time":time,"nodes":nodes,"contacts":contacts,"droppedContacts":scene.dropped_contacts,"animationEvents":events,"instances":frame.objects.len()+frame.meshes.len()})
                     }
                     "profile_scene" => crate::profile::measure(
                         self.device()?,

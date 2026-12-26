@@ -7,6 +7,8 @@ pub enum Kind {
     Text,
     /// Boolean.
     Flag,
+    /// Unsigned 16-bit collision bit field.
+    Bits,
     /// Three finite numbers.
     Vector,
     /// Two positive numbers.
@@ -63,6 +65,10 @@ pub const COMPONENTS: &[Component] = &[
     Component {
         name: "RigidBody",
         properties: &[
+            ("sensor", Flag),
+            ("contactEvents", Flag),
+            ("collisionGroup", Bits),
+            ("collisionMask", Bits),
             ("dynamic", Flag),
             ("mass", Positive),
             ("velocity", Vector),
