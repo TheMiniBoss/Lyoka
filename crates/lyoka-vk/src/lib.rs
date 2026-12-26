@@ -52,7 +52,8 @@ fn number(value: &Value) -> Option<f32> {
         .filter(|n| n.is_finite())
 }
 
-fn vector(value: &Value) -> Option<Vec3> {
+/// Read a finite three-component vector from a Veka value.
+pub fn vector(value: &Value) -> Option<Vec3> {
     let Value::List(items) = value else {
         return None;
     };
@@ -67,6 +68,8 @@ fn validate(kind: Kind, value: &Value) -> bool {
         Kind::Text => value.as_str().is_some_and(|s| !s.trim().is_empty()),
         Kind::Flag => matches!(value, Value::Bool(_)),
         Kind::Vector => vector(value).is_some(),
+        Kind::Direction => vector(value).and_then(Vec3::try_normalize).is_some(),
+        Kind::Spread => number(value).is_some_and(|x| (0.0..=360.0).contains(&x)),
         Kind::Size => {
             matches!(value, Value::List(items) if items.len() == 2 && items.iter().all(|v| number(v).is_some_and(|x| x > 0.0)))
         }

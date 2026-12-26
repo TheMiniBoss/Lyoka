@@ -1,0 +1,11 @@
+use lyoka
+
+view Jets {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], fieldOfView: 45)
+        Environment("Night", sky: "#10192C", bloom: 0.4)
+        DirectionalLight("Key", rotation: [-35, 40, 0], intensity: 40000)
+        Particles("Arc", position: [-3, -1, 0], direction: [1, 2, 0], spread: 12, speed: 5, lifetime: 1.8, gravity: [0, -5, 0], count: 260, radius: 0.035, color: "#64CBFF")
+        Particles("Burst", position: [2, 0, 0], spread: 360, speed: 1.6, lifetime: 1.2, gravity: [0, 0, 0], count: 360, radius: 0.04, color: "#FF985A")
+    }
+}

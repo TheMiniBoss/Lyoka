@@ -17,6 +17,19 @@ fn xyz(x: i64, y: i64, z: i64) -> Value {
 }
 
 #[test]
+fn rejects_invalid_particle_cones() {
+    for (key, value) in [
+        ("spread", Value::Int(-1)),
+        ("spread", Value::Int(361)),
+        ("direction", xyz(0, 0, 0)),
+        ("gravity", Value::Int(0)),
+    ] {
+        let jet = node("Particles", "Jet", &[(key, value)]);
+        assert!(build(&[jet]).err().unwrap().contains(key));
+    }
+}
+
+#[test]
 fn forward_reference_applies_degrees_and_scale() {
     let built = build(&[
         node(

@@ -142,7 +142,9 @@
             doc: "A stream of particles.",
             unlabeled: { name: "text" },
             params: {
-                count: "whole number, 0 to 4096", speed: "0 or more", lifetime: "more than 0",
+                count: "whole number, 0 to 4096", direction: "nonzero [x, y, z]",
+                spread: "full angle in degrees, 0 to 360", gravity: "[x, y, z] in m/s²",
+                speed: "0 or more", lifetime: "more than 0",
                 radius: "more than 0", color: "#RRGGBB", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",
             },
