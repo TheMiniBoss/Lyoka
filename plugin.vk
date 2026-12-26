@@ -43,6 +43,8 @@
             unlabeled: { name: "text" },
             params: {
                 source: "text", animation: "text", speed: "0 or more",
+                looping: "true by default", autoreverses: "return to first key",
+                delay: "scene seconds before advancing", timeOffset: "initial clip seconds",
                 blendShapeWeights: "one number per morph target", parent: "text",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },

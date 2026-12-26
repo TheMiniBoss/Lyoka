@@ -11,9 +11,11 @@ mod animation;
 mod geometry;
 mod model;
 mod morph;
+mod playback;
 pub use image::Rgb32FImage;
 pub use image::RgbaImage;
 pub use model::Model;
+pub use playback::{ClipController, ClipEvent, ClipMode, ClipState};
 
 /// Position, normal and UV0.
 pub type Vertex = [f32; 8];

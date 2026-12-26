@@ -158,6 +158,7 @@ or to the exported application.
   Indentation follows nesting. Select a row to jump to its code.
 - **Lyoka Properties** on the right follows the selection in the file.
   Select a scene to turn autoplay on or choose half, normal or double speed.
+  Select an animated Model to set its speed, looping and auto-reverse.
   Select a node to adjust position and scale by 0.25 or rotation by 5°
   on each axis. Explicit parents and component properties are shown as
   written. Computed values stay read-only.
@@ -165,6 +166,36 @@ or to the exported application.
 Each adjustment edits the open source document in one undo step. Save
 the file to keep it. Deactivate the plugin in Add-ons and plugins to
 hide its tabs. Restart when prompted to unload the native library.
+
+## Imported clip playback
+
+[Clips.vk](examples/Clips.vk) runs three independent copies of one model.
+Choose a clip by name or zero-based index. MCP `inspect_model` returns the
+one-way lengths in seconds in `animationDurations`, parallel to `animations`.
+
+```vk
+Model("Lift", source: "Models/Gem.gltf", animation: "Pulse",
+      delay: 1, speed: 0.5, looping: false, autoreverses: true)
+```
+
+The cursor is `timeOffset + max(0, sceneTime - delay) * speed`. Before
+the delay the model holds its starting pose. Both time arguments default to
+zero. A speed of zero holds the pose at `timeOffset`. Looping defaults to
+true for imported clips. Set `looping: false` to hold the last key until
+the scene restarts. With `autoreverses: true`, one cycle includes both
+directions and a finite clip ends at its first key.
+
+In Rust, `model.play("Pulse", ClipMode::Once)` returns a controller with
+its own clock. Call `advance(delta_seconds)` and then `sample(world, None)`.
+Use `pause`, `resume`, `set_speed`, `seek`, `stop` and `restart` to control it.
+Seek uses unscaled clip seconds and emits no events. Stop rewinds and holds.
+Restart replays from zero. A completed clip holds its endpoint.
+
+`advance` reports `ClipEvent::Completed` once or `ClipEvent::Looped(count)`
+for all cycles crossed. For authored scenes, reuse a `runtime::Playback`
+and read `clip_events()` after each successful sample for model names and
+transitions. The first sample, scene changes and backward seeks establish
+a baseline without replaying old events. Results follow declaration order.
 
 ## Blend shapes and clips
 
@@ -290,7 +321,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.PointLight`, `lyoka.SpotLight`, `lyoka.AreaLight` | `range`, `intensity`, `color`, `temperature`. Spots accept `angle` and areas require `size` |
 | `lyoka.Environment` | `sky`, `hdr` (Radiance), `exposure`, `fog`, `bloom`, `vignette` |
 | `lyoka.Landscape` | Required `size: [width, depth]`, optional `heightmap` (red channel), `height`, `resolution` (2–256), `vegetation` (0–4096), `texture`, `color` |
-| `lyoka.Model` | Required `source` (.gltf or .glb), optional looping `animation`, playback `speed` and `blendShapeWeights` |
+| `lyoka.Model` | Required `source` (.gltf or .glb), optional `animation`, `speed`, `looping`, `autoreverses`, `delay`, `timeOffset` and `blendShapeWeights` |
 | `lyoka.Material` | Required `parent`, optional `color`, `metallic`, `roughness`, `texture`, `metallicRoughnessTexture`, `normalTexture` |
 | `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |
 | `lyoka.Particles` | `count` (0–4096), `speed`, `lifetime`, `radius`, `color` |
