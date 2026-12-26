@@ -34,13 +34,15 @@ impl Model {
             }
             return player.sample(world, weights);
         }
-        self.pose(world, None, weights)
+        self.sample_layers(world, &[], weights)
     }
 
-    pub(crate) fn pose(
+    /// Mix independently timed layers from this model, from bottom to top.
+    /// Explicit blend shape weights override the result of all layers.
+    pub fn sample_layers(
         &self,
         world: Mat4,
-        clip: Option<(&gltf::Animation<'_>, f32)>,
+        layers: &[crate::ClipLayer<'_>],
         weights: Option<&[f32]>,
     ) -> Result<Vec<Mesh>> {
         if weights.is_some() && self.parts.iter().all(|p| p.shapes.is_none()) {
@@ -48,13 +50,17 @@ impl Model {
         }
         let read = |b: gltf::Buffer<'_>| Some(self.buffers[b.index()].as_slice());
         let nodes: Vec<_> = self.document.nodes().collect();
-        let mut animated = vec![None; nodes.len()];
-        let mut local: Vec<_> = nodes
-            .iter()
-            .map(|n| Mat4::from_cols_array_2d(&n.transform().matrix()))
-            .collect();
-        if let Some((animation, t)) = clip {
-            for channel in animation.channels() {
+        let mut mixed = vec![Pose::default(); nodes.len()];
+        for layer in layers {
+            if !std::ptr::eq(layer.model, self) {
+                return Err("animation layer belongs to another model".into());
+            }
+            if layer.weight == 0. {
+                continue;
+            }
+            let t = layer.time;
+            let mut next = vec![Pose::default(); nodes.len()];
+            for channel in layer.clip.channels() {
                 let reader = channel.reader(read);
                 let keys: Vec<f32> = reader.read_inputs().ok_or("missing keyframes")?.collect();
                 if keys.is_empty()
@@ -66,47 +72,54 @@ impl Model {
                 let mode = channel.sampler().interpolation();
                 let idx = channel.target().node().index();
                 let outputs = reader.read_outputs().ok_or("missing animation outputs")?;
-                let (mut scale, mut rotation, mut pos) = local[idx].to_scale_rotation_translation();
+                let pose = &mut next[idx];
                 let sample = |values: Vec<f32>, width, rotation| {
                     curve(&keys, t, mode, &values, width, rotation)
                 };
                 match outputs {
                     ReadOutputs::Translations(v) => {
-                        pos = Vec3::from_slice(&sample(v.flatten().collect(), 3, false)?)
+                        pose.pos = Some(Vec3::from_slice(&sample(v.flatten().collect(), 3, false)?))
                     }
                     ReadOutputs::Scales(v) => {
-                        scale = Vec3::from_slice(&sample(v.flatten().collect(), 3, false)?)
+                        pose.scale =
+                            Some(Vec3::from_slice(&sample(v.flatten().collect(), 3, false)?))
                     }
                     ReadOutputs::Rotations(v) => {
-                        rotation =
+                        let rotation =
                             Quat::from_slice(&sample(v.into_f32().flatten().collect(), 4, true)?)
                                 .normalize();
                         if !rotation.is_finite() {
                             return Err("invalid animated rotation".into());
                         }
+                        pose.rotation = Some(rotation);
                     }
                     ReadOutputs::MorphTargetWeights(v) => {
                         let width = nodes[idx]
                             .mesh()
                             .and_then(|m| m.primitives().next())
                             .map_or(0, |p| p.morph_targets().len());
-                        animated[idx] = Some(sample(v.into_f32().collect(), width, false)?);
-                        continue;
+                        pose.weights = Some(sample(v.into_f32().collect(), width, false)?);
                     }
                 }
-                local[idx] = Mat4::from_scale_rotation_translation(scale, rotation, pos);
+            }
+            if layer.weight == 1. && !layer.partial {
+                mixed = next;
+                continue;
+            }
+            for ((pose, other), node) in mixed.iter_mut().zip(next).zip(&nodes) {
+                pose.mix(other, node, layer.weight, layer.partial)?;
             }
         }
         let mut pose = vec![Mat4::IDENTITY; nodes.len()];
         for &(idx, parent) in &self.order {
-            pose[idx] = parent.map_or(Mat4::IDENTITY, |p| pose[p]) * local[idx];
+            pose[idx] = parent.map_or(Mat4::IDENTITY, |p| pose[p]) * mixed[idx].matrix(&nodes[idx]);
         }
         let mut result = Vec::new();
         for part in &self.parts {
             let mut mesh = part.mesh.clone();
             mesh.world = world * pose[part.node];
             if let Some(shapes) = &part.shapes
-                && let Some(values) = weights.or(animated[part.node].as_deref())
+                && let Some(values) = weights.or(mixed[part.node].weights.as_deref())
             {
                 mesh.vertices = shapes.apply(values)?;
             }
@@ -243,4 +256,75 @@ fn cubic_derivatives_use_key_duration_and_hold_endpoints() {
         )
         .is_err()
     );
+}
+
+// Keep TRS channels separate until the hierarchy is resolved. In particular,
+// never interpolate matrices or decompose a pose after an animated zero scale.
+#[derive(Clone, Default)]
+struct Pose {
+    pos: Option<Vec3>,
+    rotation: Option<Quat>,
+    scale: Option<Vec3>,
+    weights: Option<Vec<f32>>,
+}
+
+impl Pose {
+    fn matrix(&self, node: &gltf::Node<'_>) -> Mat4 {
+        if self.pos.is_none() && self.rotation.is_none() && self.scale.is_none() {
+            return Mat4::from_cols_array_2d(&node.transform().matrix());
+        }
+        let (p, r, s) = node.transform().decomposed();
+        Mat4::from_scale_rotation_translation(
+            self.scale.unwrap_or(s.into()),
+            self.rotation.unwrap_or(Quat::from_array(r)),
+            self.pos.unwrap_or(p.into()),
+        )
+    }
+
+    fn mix(
+        &mut self,
+        other: Self,
+        node: &gltf::Node<'_>,
+        weight: f32,
+        partial: bool,
+    ) -> Result<()> {
+        let (p, r, s) = node.transform().decomposed();
+        let vector = |current: &mut Option<Vec3>, next: Option<Vec3>, base: Vec3| {
+            if next.is_some() || (!partial && current.is_some()) {
+                *current = Some(current.unwrap_or(base).lerp(next.unwrap_or(base), weight));
+            }
+        };
+        vector(&mut self.pos, other.pos, p.into());
+        vector(&mut self.scale, other.scale, s.into());
+        if other.rotation.is_some() || (!partial && self.rotation.is_some()) {
+            let base = Quat::from_array(r).normalize();
+            self.rotation = Some(
+                self.rotation
+                    .unwrap_or(base)
+                    .slerp(other.rotation.unwrap_or(base), weight)
+                    .normalize(),
+            );
+        }
+        if other.weights.is_some() || (!partial && self.weights.is_some()) {
+            let count = other
+                .weights
+                .as_ref()
+                .or(self.weights.as_ref())
+                .unwrap()
+                .len();
+            let defaults = node
+                .weights()
+                .or_else(|| node.mesh().and_then(|m| m.weights()));
+            let base = || defaults.map_or_else(|| vec![0.; count], |v| v.to_vec());
+            let from = self.weights.get_or_insert_with(base);
+            let to = other.weights.unwrap_or_else(base);
+            if from.len() != count || to.len() != count {
+                return Err("incompatible blend shape counts".into());
+            }
+            for (a, b) in from.iter_mut().zip(to) {
+                *a = *a * (1. - weight) + b * weight;
+            }
+        }
+        Ok(())
+    }
 }

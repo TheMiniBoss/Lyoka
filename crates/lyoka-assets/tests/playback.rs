@@ -61,3 +61,75 @@ fn repeat_events_count_full_cycles_and_keep_overshoot() {
     assert_eq!(ping.event_between(4., 4.).unwrap(), None);
     assert_eq!(ping.event_between(5., 2.).unwrap(), None);
 }
+
+#[test]
+fn keyed_overlay_preserves_translation_while_full_fade_returns_to_rest() {
+    use glam::Vec3;
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    // Translation and rotation clips target different channels of one mesh.
+    let values: [f32; 17] = [
+        0.,
+        0.,
+        0.,
+        1.,
+        0.,
+        0.,
+        0.,
+        1.,
+        0.,
+        0.,
+        4.,
+        0.,
+        0.,
+        0.,
+        0.,
+        -std::f32::consts::FRAC_1_SQRT_2,
+        -std::f32::consts::FRAC_1_SQRT_2,
+    ];
+    let bytes: Vec<_> = values.into_iter().flat_map(f32::to_le_bytes).collect();
+    std::fs::write(dir.join("motion.bin"), bytes).unwrap();
+    std::fs::write(dir.join("motion.gltf"),r#"{
+      "asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],
+      "nodes":[{"mesh":0,"translation":[2,0,0]}],
+      "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+      "buffers":[{"uri":"motion.bin","byteLength":68}],
+      "bufferViews":[{"buffer":0,"byteLength":68}],
+      "accessors":[
+        {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+        {"bufferView":0,"byteOffset":36,"componentType":5126,"count":1,"type":"SCALAR","min":[0],"max":[0]},
+        {"bufferView":0,"byteOffset":40,"componentType":5126,"count":1,"type":"VEC3"},
+        {"bufferView":0,"byteOffset":52,"componentType":5126,"count":1,"type":"VEC4"}
+      ],
+      "animations":[
+        {"samplers":[{"input":1,"output":2}],"channels":[{"sampler":0,"target":{"node":0,"path":"translation"}}]},
+        {"samplers":[{"input":1,"output":3}],"channels":[{"sampler":0,"target":{"node":0,"path":"rotation"}}]}
+      ]
+    }"#).unwrap();
+    let model = Assets::new(dir).unwrap().model(dir, "motion.gltf").unwrap();
+    let shift = model.play("0", ClipMode::Once).unwrap();
+    let spin = model.play("1", ClipMode::Once).unwrap();
+    let pose = |second| {
+        model
+            .sample_layers(Mat4::IDENTITY, &[shift.layer(1.).unwrap(), second], None)
+            .unwrap()[0]
+            .world
+    };
+    let mixed = pose(spin.layer(0.5).unwrap());
+    assert_eq!(mixed.w_axis.x, 3.);
+    assert!(
+        mixed
+            .transform_vector3(Vec3::X)
+            .abs_diff_eq((Vec3::X + Vec3::Y).normalize(), 1e-5)
+    );
+    assert_eq!(pose(spin.layer(0.5).unwrap().keyed_only()).w_axis.x, 4.);
+    assert_eq!(pose(spin.layer(1.).unwrap()).w_axis.x, 2.);
+    assert_eq!(pose(spin.layer(0.).unwrap()).w_axis.x, 4.);
+    assert!(spin.layer(f32::NAN).is_err());
+    let other = Assets::new(dir).unwrap().model(dir, "motion.gltf").unwrap();
+    assert!(
+        other
+            .sample_layers(Mat4::IDENTITY, &[spin.layer(1.).unwrap()], None)
+            .is_err()
+    );
+}

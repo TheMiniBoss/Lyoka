@@ -17,7 +17,7 @@ The following features work in the offscreen pipeline independently of step 8.
 | 13 | Two directional shadow cascades with filtered sampling | Local light shadows |
 | 14 | Forward+ with CPU light lists for 32 × 32 pixel tiles and GPU shading | GPU list building and depth-aware assignment |
 | 15 | HDR sky, approximate environment lighting and manual exposure | Filtered environment maps and adaptive exposure |
-| 16 | Playback controllers, loop and completion events, step, linear and cubic transform and morph clips, authored weights, CPU skinning with four influences | Clip blending and GPU skinning |
+| 16 | Clip tracks, crossfades, playback controllers, loop and completion events, step, linear and cubic transform and morph clips, authored weights, CPU skinning with four influences | GPU skinning and animation retargeting |
 | 17 | Incremental Rapier simulation and replay for cubes, uniformly scaled spheres, fixed planes and terrain | Additional collider types |
 | 18 | Terra procedural or image heights, distance-based resolution and instanced vegetation | Chunk streaming and layered surfaces |
 | 19 | Deterministic ballistic particles with instanced cubes | GPU simulation and transparent sprites |

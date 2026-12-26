@@ -211,6 +211,24 @@ pub const COMPONENTS: &[Component] = &[
         required: &["source"],
     },
     Component {
+        name: "ClipTrack",
+        properties: &[
+            ("animation", Text),
+            ("speed", Intensity),
+            ("looping", Flag),
+            ("autoreverses", Flag),
+            ("delay", Intensity),
+            ("timeOffset", Intensity),
+            ("duration", Positive),
+            ("fadeIn", Intensity),
+            ("fadeOut", Intensity),
+            ("weight", Fraction),
+            ("keyedOnly", Flag),
+            ("enabled", Flag),
+        ],
+        required: &["animation", "parent"],
+    },
+    Component {
         name: "Material",
         properties: &[
             ("color", Color),

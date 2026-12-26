@@ -1,0 +1,16 @@
+use lyoka
+
+view Tracks {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], orthographicHeight: 5)
+        Environment("Night", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Crystal", source: "Models/Gem.gltf", animation: "Linear", speed: 0) {
+            Material("Jade", color: "#40DBBE", metallic: 0.3)
+            ClipTrack("Stretch", animation: "Steps", delay: 1, duration: 6,
+                      speed: 0, timeOffset: 2, fadeIn: 2, fadeOut: 2)
+            ClipTrack("Pulse", animation: "Pulse", delay: 3, duration: 2,
+                      fadeIn: 0.5, fadeOut: 0.5, weight: 0.5, keyedOnly: true)
+        }
+    }
+}
