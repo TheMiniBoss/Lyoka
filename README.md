@@ -147,6 +147,29 @@ in distance order. `Scene::owner` on the paired runtime scene resolves
 the source node. `Frame::visual_bounds` includes off-screen geometry.
 CPU queries scan the triangles and are intended for occasional picks.
 
+## Sensors and contact filtering
+
+[Checkpoint.vk](examples/Checkpoint.vk) drops a ball through an amber sensor
+onto a solid floor. A sensor reports overlap without applying an impulse.
+Set `sensor: true` on a RigidBody to monitor it, or set `contactEvents: true`
+on a solid body for contact notifications. One participant opting in is
+enough. At least one body must be dynamic.
+
+`collisionGroup` and `collisionMask` are integer bit sets from 0 to 65535.
+Each body's group must share at least one bit with the other's mask.
+The default group is 1 and the default mask is 65535. Terrain belongs
+to group 1. Set a mask of 0 to ignore all collisions.
+
+Use MCP `simulate_scene` with `{"path":"Checkpoint.vk","time":1}`.
+The `contacts` array reports the shape names, sensor flag, time and
+`began` or `ended`. Optional `since` excludes earlier steps. Times use the
+same 120 Hz rounding as simulation. In Rust, the scene returned from
+`Playback::sample` holds transitions since the last sampled step. Sampling
+the same step twice emits nothing the second time. Seeking backward rebuilds
+the simulation and reports events from the beginning. Each sample retains
+the latest 4096 transitions. `droppedContacts` counts earlier entries lost
+before applying the MCP time filter.
+
 ## Veka Editor
 
 Activate Lyoka for this project and restart Veka Editor to load the native

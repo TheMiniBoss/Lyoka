@@ -1,0 +1,18 @@
+use lyoka
+
+view Checkpoint {
+    Scene(autoplay: true, speed: 0.5) {
+        Camera("Eye", position: [0, 3.2, 8], rotation: [-11, 0, 0], fieldOfView: 42)
+        Environment("Studio", sky: "#DCE7FA")
+        DirectionalLight("Key", rotation: [-48, 25, 0], intensity: 56000, shadows: true)
+        Cube("Checkpoint", position: [0, 1.8, 0], scale: [2.4, 0.04, 1.2], color: "#FFB237") {
+            RigidBody("Trigger", sensor: true, collisionGroup: 2, collisionMask: 4)
+        }
+        Plane("Floor", scale: [7, 1, 5], color: "#677F99") {
+            RigidBody("Ground", restitution: 0.6)
+        }
+        Sphere("Ball", position: [0, 3.5, 0], scale: [0.6, 0.6, 0.6], color: "#2465FF") {
+            RigidBody("Fall", dynamic: true, collisionGroup: 4, collisionMask: 3, contactEvents: true, restitution: 0.6)
+        }
+    }
+}

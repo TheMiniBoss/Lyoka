@@ -47,6 +47,7 @@ function New-LyokaPackage([string[]] $Platforms) {
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
     $entries = [ordered]@{
         'README.md' = 'docs/INSTALL.md'
+        'examples/Checkpoint.vk' = 'examples/Checkpoint.vk'
         'examples/Orbit.vk' = 'examples/Orbit.vk'
         'examples/Gallery.vk' = 'examples/Gallery.vk'
         'examples/Valley.vk' = 'examples/Valley.vk'

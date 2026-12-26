@@ -138,6 +138,8 @@
             doc: "Physics for the entity named by parent.",
             unlabeled: { name: "text" },
             params: {
+                sensor: "detect without blocking", contactEvents: "report collision transitions",
+                collisionGroup: "16-bit set, default 1", collisionMask: "16-bit set, default 65535",
                 dynamic: "true or false", mass: "more than 0", velocity: "[x, y, z]",
                 restitution: "0 to 1", friction: "0 or more", parent: "text", position: "[x, y, z]",
                 rotation: "[x, y, z]", scale: "[x, y, z]",

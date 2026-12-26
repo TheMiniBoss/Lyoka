@@ -98,12 +98,31 @@ pub struct Node {
     span: veka_lang::Span,
 }
 
+/// A transition detected during one fixed simulation step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContactEvent {
+    /// Index of the first shape or landscape in Scene::nodes.
+    pub first: usize,
+    /// Index of the second shape or landscape in Scene::nodes.
+    pub second: usize,
+    /// Fixed step at 120 Hz, starting at 1.
+    pub step: u32,
+    /// True on entry and false on separation.
+    pub started: bool,
+    /// True when at least one shape is a nonblocking sensor.
+    pub sensor: bool,
+}
+
 /// A single scene block from a Veka source file.
 pub struct Scene {
     view: String,
     line: u32,
     /// Nodes in source order.
     pub nodes: Vec<Node>,
+    /// Latest contact transitions during this sample, oldest first.
+    pub contacts: std::collections::VecDeque<ContactEvent>,
+    /// Number of earlier transitions lost to the bounded history.
+    pub dropped_contacts: usize,
 }
 
 fn nodes(block: &Closure) -> Result<Vec<Node>, String> {
@@ -154,6 +173,8 @@ fn flatten(
 pub fn from_views(children: &[ChildView]) -> Result<Scene, String> {
     Ok(Scene {
         view: "Preview".into(),
+        contacts: Default::default(),
+        dropped_contacts: 0,
         line: 0,
         nodes: evaluated(children, |_| veka_lang::Span { line: 0, col: 0 })?,
     })
@@ -250,6 +271,8 @@ fn visit_expr(expr: &Expr, view: &str, scenes: &mut Vec<Scene>) -> Result<(), St
         };
         scenes.push(Scene {
             view: view.into(),
+            contacts: Default::default(),
+            dropped_contacts: 0,
             line: expr.span.line,
             nodes: entries,
         });

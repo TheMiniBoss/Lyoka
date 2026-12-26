@@ -16,7 +16,7 @@ The map groups features by use case and does not claim complete API coverage.
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
 | Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field |
 | Effects | Terrain, instancing, particles, tone mapping, bloom, fog, vignette, MSAA. Particle cones and bursts in #7 | Particle trails, sprite rendering, collision response, extensible postprocessing |
-| Physics | Rapier bodies, terrain, restitution, friction. Gravity, damping and spin in #6 | Collision groups, triggers, contact events, joints, force fields, cloth, continuous kinematic targets |
+| Physics | Rapier bodies, terrain, restitution, friction. Collision groups, triggers and contact events. Gravity, damping and spin in #6 | Joints, force fields, cloth, continuous kinematic targets |
 | Characters and navigation | Imported skeletal clips | Character controllers, inverse kinematics, navigation mesh generation and path following |
 | Audio and media | No scene audio playback | Spatial sources, listeners, mixing, attenuation, reverb, streaming and video textures |
 | Synchronization | Local scene sampling | Network ownership, synchronization of state and events, conflict handling |

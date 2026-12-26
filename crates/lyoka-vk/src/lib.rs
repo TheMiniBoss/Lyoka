@@ -66,6 +66,9 @@ pub fn vector(value: &Value) -> Option<Vec3> {
 fn validate(kind: Kind, value: &Value) -> bool {
     match kind {
         Kind::Text => value.as_str().is_some_and(|s| !s.trim().is_empty()),
+        Kind::Bits => value
+            .as_number()
+            .is_some_and(|x| x.fract() == 0. && (0. ..=65535.).contains(&x)),
         Kind::Flag => matches!(value, Value::Bool(_)),
         Kind::Vector => vector(value).is_some(),
         Kind::Size => {
