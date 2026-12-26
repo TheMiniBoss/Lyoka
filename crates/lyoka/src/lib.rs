@@ -17,3 +17,4 @@ pub mod runtime;
 pub mod scene;
 mod terra;
 mod timeline;
+pub use timeline::{AnimationEvent, AnimationTransition};

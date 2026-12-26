@@ -42,6 +42,44 @@ fn data(reply: &Value) -> Value {
 }
 
 #[test]
+fn animation_events_exclude_old_boundaries_and_group_loops() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let sample = |since, time| {
+        tool(
+            1,
+            "simulate_scene",
+            json!({"path":"Orbit.vk","time":time,"since":since}),
+        )
+    };
+    let replies = rpc(
+        &root,
+        &[
+            tool(1, "simulate_scene", json!({"path":"Orbit.vk","time":0})),
+            sample(0, 6),
+            sample(6, 7),
+            sample(7, 3),
+            sample(3, 6),
+            sample(-1, 1),
+        ],
+    );
+    assert_eq!(
+        data(&replies[0])["animationEvents"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        data(&replies[1])["animationEvents"],
+        json!([{"name":"Lift","kind":"looped","count":2,"time":6.0}])
+    );
+    assert_eq!(data(&replies[2])["animationEvents"], json!([]));
+    assert_eq!(data(&replies[3])["animationEvents"], json!([]));
+    assert_eq!(data(&replies[4])["animationEvents"][0]["count"], 1);
+    assert_eq!(replies[5]["result"]["isError"], true);
+}
+
+#[test]
 fn raycast_animated_scene() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let ray =

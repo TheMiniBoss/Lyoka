@@ -127,3 +127,21 @@ fn slow_reader_is_not_silently_truncated() {
     let mut later = scene.subscribe(None).unwrap();
     assert!(later.read(&scene).unwrap().events.is_empty());
 }
+
+#[test]
+fn finite_animation_completes_after_return_leg() {
+    use lyoka::AnimationTransition::*;
+    let src = r#"use lyoka
+view Demo {
+    Scene {
+        Entity("Slide",delay:1,moveTo:[1,0,0],duration:2,autoreverses:true)
+    }
+}"#;
+    let scene = lyoka::scene::parse(src).unwrap().remove(0);
+    assert!(scene.animation_events(None, 0.5).unwrap().is_empty());
+    let events = scene.animation_events(None, 5.).unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!((events[0].transition, events[0].time), (Started, 1.));
+    assert_eq!((events[1].transition, events[1].time), (Completed, 5.));
+    assert!(scene.animation_events(Some(5.), 10.).unwrap().is_empty());
+}

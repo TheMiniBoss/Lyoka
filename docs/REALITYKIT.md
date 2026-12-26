@@ -10,7 +10,7 @@ The map groups features by use case and does not claim complete API coverage.
 | Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8), local subscriptions and named actions | Scene persistence, network delivery |
 | Presentation | Native Scene viewport, editor hierarchy and inspector | View attachments, overlays, multiple viewports, 3D UI |
 | Input | CPU triangle ray queries, UVs and bounds (#8) | Input targets, hover, selection, gestures, drag constraints, event routing |
-| Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
+| Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8), transform events (#9) | Timelines with multiple tracks, blending, playback controllers and imported clip events |
 | Models | glTF and GLB, opaque meshes, primitives, CPU skinning | Additional primitives, editable geometry, morphs, subdivision, USD interchange |
 | Materials | PBR and textures, normal mapping, metallic and roughness | Unlit materials, transparency, occlusion, custom shaders, video and image surfaces |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
@@ -92,3 +92,18 @@ change even when the caller leaves the value untouched. A clone emits
 `Added` with its source. Its copied components do not emit separate insert
 events. Recursive removal reports descendants before their parents.
 `Systems::update` emits one final update after all callbacks have run.
+
+## Animation transitions
+
+Use `animation_events(since, time)` on the sampled scene or pass `since`
+to MCP `simulate_scene`. Times are absolute seconds from 0 to 60. Omitting
+the lower bound includes starts at zero. Pass the previous sample time to
+exclude already delivered boundaries. A backward seek returns no transitions.
+Resume from the new cursor. Omit the lower bound again when restarting.
+
+For example, sampling `Orbit.vk` from 0 to 6 seconds yields one `looped`
+entry for Lift with count 2 at time 6. Each cycle includes both legs of its
+reversible motion. Each entity contributes at most one loop batch reporting
+the last boundary, even when a client skips many cycles. Finite pose changes
+send `completed` once. Spin continues until playback stops. These events
+describe group transforms, not imported skeletal clips or particle bursts.

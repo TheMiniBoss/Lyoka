@@ -286,7 +286,7 @@ relative path inside this directory. Scene files must be UTF-8 `.vk` files.
 | `render_scene` | `{"path":"Gallery.vk","width":1280,"height":720,"time":0.6}` |
 | `inspect_model` | `{"path":"Models/Vase.glb"}` |
 | `raycast_scene` | `{"path":"Orbit.vk","time":0,"origin":[2.4,-0.5,5],"direction":[0,0,-1],"distance":10}` |
-| `simulate_scene` | `{"path":"Valley.vk","time":1}` |
+| `simulate_scene` | `{"path":"Orbit.vk","since":0,"time":6}` |
 | `profile_scene` | `{"path":"Valley.vk","iterations":12}` |
 
 `edit_scene` previews an exact text replacement and returns the resulting
