@@ -129,7 +129,7 @@ impl Scene {
     /// Copy the entity as a root, optionally copying all descendants in attachment order.
     pub fn clone_entity(&mut self, source: Entity, recursive: bool) -> Result<Entity, SceneError> {
         self.check(source)?;
-        let root = self.spawn();
+        let root = self.spawn_from(Some(source));
         let mut pending = vec![(source, root)];
         while let Some((original, copy)) = pending.pop() {
             self.world
@@ -140,7 +140,7 @@ impl Scene {
             if recursive {
                 let children: Vec<_> = self.children(original)?.collect();
                 for child in children {
-                    let cloned = self.spawn();
+                    let cloned = self.spawn_from(Some(child));
                     self.set_parent(cloned, Some(copy))?;
                     pending.push((child, cloned));
                 }
@@ -151,6 +151,21 @@ impl Scene {
 
     /// Remove an entity together with its entire subtree.
     pub fn despawn_recursive(&mut self, entity: Entity) -> bool {
-        self.contains(entity) && self.world.despawn(entity.id)
+        if !self.contains(entity) {
+            return false;
+        }
+        if self.journal.observed() {
+            let mut pending = vec![entity];
+            let mut i = 0;
+            while i < pending.len() {
+                let current = pending[i];
+                pending.extend(self.children(current).expect("live subtree"));
+                i += 1;
+            }
+            for e in pending.into_iter().rev() {
+                self.journal.push(crate::SceneEvent::Removed(e));
+            }
+        }
+        self.world.despawn(entity.id)
     }
 }

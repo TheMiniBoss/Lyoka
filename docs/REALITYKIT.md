@@ -7,7 +7,7 @@ The map groups features by use case and does not claim complete API coverage.
 
 | Area | Available in Lyoka or in review | Remaining work |
 | --- | --- | --- |
-| Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8) | Component change events, subscriptions, action dispatch, persistence |
+| Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8), local subscriptions and named actions | Scene persistence, network delivery |
 | Presentation | Native Scene viewport, editor hierarchy and inspector | View attachments, overlays, multiple viewports, 3D UI |
 | Input | CPU triangle ray queries, UVs and bounds (#8) | Input targets, hover, selection, gestures, drag constraints, event routing |
 | Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
@@ -58,3 +58,37 @@ systems.add(|scene, dt| {
 systems.update(&mut scene, 0.5).unwrap();
 assert_eq!(scene.local_transform(ball).unwrap().translation.x, 0.5);
 ```
+
+## Scene subscriptions in Rust
+
+Call `scene.subscribe(None)` before changing the scene, or pass `Some(entity)`
+to follow only that handle. Changes to an ancestor do not synthesize local
+events for descendants. Each subscription has its own cursor. Dropping the
+subscription releases it. Reads return owned batches, so handlers may mutate
+the scene without re-entering the current delivery.
+
+```rust
+use lyoka::{Scene, SceneEvent};
+
+let mut scene = Scene::new();
+let button = scene.spawn();
+let mut clicks = scene.subscribe(Some(button)).unwrap();
+scene.send_action(button, "activate").unwrap();
+let batch = clicks.read(&scene).unwrap();
+assert_eq!(batch.missed, 0);
+for event in batch.events {
+    if let SceneEvent::Action(target, action) = event
+        && action.as_ref() == "activate"
+    {
+        scene.set_enabled(target, false).unwrap();
+    }
+}
+```
+
+The journal retains the last 4096 events per observed scene. If `missed` is
+positive, refresh state before relying on deltas. It counts overwritten
+entries across the whole scene. A mutable component borrow counts as a
+change even when the caller leaves the value untouched. A clone emits
+`Added` with its source. Its copied components do not emit separate insert
+events. Recursive removal reports descendants before their parents.
+`Systems::update` emits one final update after all callbacks have run.
