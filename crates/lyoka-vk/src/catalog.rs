@@ -126,6 +126,21 @@ pub const COMPONENTS: &[Component] = &[
         required: &[],
     },
     Component {
+        name: "Cylinder",
+        properties: &[("color", Color)],
+        required: &[],
+    },
+    Component {
+        name: "Cone",
+        properties: &[("color", Color)],
+        required: &[],
+    },
+    Component {
+        name: "Capsule3D",
+        properties: &[("color", Color)],
+        required: &[],
+    },
+    Component {
         name: "Plane",
         properties: &[("color", Color)],
         required: &[],

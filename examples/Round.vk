@@ -1,0 +1,13 @@
+use lyoka
+
+view Round {
+    Scene {
+        Camera("Eye", position: [0, 1.2, 5], rotation: [-13, 0, 0], fieldOfView: 38)
+        Environment("Studio", sky: "#263048")
+        DirectionalLight("Key", rotation: [-45, 25, 0], intensity: 62000, shadows: true)
+        Plane("Stage", position: [0, -0.5, 0], scale: [8, 1, 5], color: "#43506A")
+        Cylinder("Drum", position: [-1.4, 0, 0], color: "#E89945")
+        Cone("Peak", color: "#52D6BA")
+        Capsule3D("Pill", position: [1.4, 0, 0], color: "#CC6284")
+    }
+}

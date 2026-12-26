@@ -36,7 +36,7 @@ pub(super) fn pack(frame: &Frame, vp: Mat4, data: &mut Vec<f32>) -> Vec<Batch> {
         ids: Vec<(usize, bool)>,
     }
     let mut groups = Vec::new();
-    for kind in [Primitive::Cube, Primitive::Sphere, Primitive::Plane] {
+    for kind in Primitive::ALL {
         groups.push(Group {
             shape: Shape::Primitive(kind),
             lo: Vec3::splat(-0.5),

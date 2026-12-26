@@ -219,6 +219,9 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.Entity` | `enabled`, `moveTo`, `rotateTo`, `scaleTo`, `spin`, `duration`, `delay`, `looping`, `autoreverses`, `smooth` |
 | `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" |
 | `lyoka.Sphere` | Unit diameter, optional `color` as "#RRGGBB" |
+| `lyoka.Cylinder` | Closed Y cylinder, height and diameter 1. Rigid bodies require equal X and Z scales |
+| `lyoka.Cone` | Closed cone pointing up, height and base diameter 1. Rigid bodies require equal X and Z scales |
+| `lyoka.Capsule3D` | Y capsule, total height 1 and diameter 0.5. Rigid bodies require uniform scale. The name keeps Veka’s built-in `Capsule` available |
 | `lyoka.Plane` | Unit square in XZ facing +Y, optional `color` as "#RRGGBB" |
 | `lyoka.Camera` | `fieldOfView` in degrees (0 to 180 exclusive) or `orthographicHeight` in meters. Optional `nearClip` and `farClip` default to 0.05 and 1000 meters |
 | `lyoka.DirectionalLight` | `intensity`, `shadows`, `color`, `temperature` in kelvin |

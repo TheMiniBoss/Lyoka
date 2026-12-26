@@ -98,12 +98,21 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
             "lyoka.Sphere" if size.abs_diff_eq(Vec3::splat(size.x), 0.0001) => {
                 ColliderBuilder::ball(size.x)
             }
+            "lyoka.Cylinder" if (size.x - size.z).abs() <= 0.0001 => {
+                ColliderBuilder::cylinder(size.y, size.x)
+            }
+            "lyoka.Cone" if (size.x - size.z).abs() <= 0.0001 && scale.y > 0. => {
+                ColliderBuilder::cone(size.y, size.x)
+            }
+            "lyoka.Capsule3D" if size.abs_diff_eq(Vec3::splat(size.x), 0.0001) => {
+                ColliderBuilder::capsule_y(size.y * 0.5, size.x * 0.5)
+            }
             "lyoka.Cube" => ColliderBuilder::cuboid(size.x, size.y, size.z),
             "lyoka.Plane" if !dynamic => ColliderBuilder::cuboid(size.x, 0.025, size.z)
                 .translation(Vector::new(0., -0.025, 0.)),
             _ => {
                 return Err(format!(
-                    "{target}: expected cube, uniform sphere or fixed plane"
+                    "{target}: expected cube, uniform sphere/capsule, circular cylinder/cone or fixed plane"
                 ));
             }
         };
@@ -153,6 +162,30 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
         ids,
         step: 0,
     })
+}
+
+#[test]
+fn round_colliders_reject_elliptical_profiles() {
+    for name in ["Cylinder", "Cone", "Capsule3D"] {
+        let sample = |scale: &str| {
+            let src = format!(
+                r#"use lyoka
+view Demo {{
+    Scene {{
+        {name}("Shape",scale:{scale}) {{
+            RigidBody("Body",dynamic:true)
+        }}
+    }}
+}}"#
+            );
+            let mut scene = crate::scene::parse(&src).unwrap().remove(0);
+            simulate(&mut None, &mut scene, 0.25, &[])?;
+            Ok::<_, String>(scene.nodes[0].world.w_axis.y)
+        };
+        assert!(sample("[1,1,1]").unwrap() < 0.);
+        assert!(sample("[1,2,3]").is_err());
+        assert_eq!(sample("[1,2,1]").is_ok(), name != "Capsule3D");
+    }
 }
 
 #[test]
