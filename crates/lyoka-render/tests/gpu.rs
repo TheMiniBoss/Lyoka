@@ -32,3 +32,68 @@ fn depth_and_transforms() {
     let (r, g) = center(&scene);
     assert!(g > r, "moving the sphere must reveal the cube");
 }
+
+#[test]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
+fn surface_lighting_modes() {
+    use lyoka_render::Material;
+    let renderer = Renderer::new().unwrap();
+    let mut scene = Frame {
+        radiance: Vec3::ZERO,
+        toward_light: Vec3::Z,
+        ..Default::default()
+    };
+    scene.objects.push(Object {
+        shape: Primitive::Cube,
+        world: Mat4::IDENTITY,
+        color: Vec3::ONE,
+    });
+    scene.materials.insert(
+        0,
+        Material {
+            color: Vec3::X * 0.25,
+            unlit: true,
+            ..Default::default()
+        },
+    );
+    let pixel = |frame: &Frame| {
+        let rgba = renderer.rgba(frame, 65, 65).unwrap();
+        let i = (32 * 65 + 32) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    };
+    let unlit = pixel(&scene);
+    assert!(
+        unlit[0] > 100 && unlit[1] == 0 && unlit[2] == 0,
+        "{unlit:?}"
+    );
+    scene.radiance = Vec3::splat(10.);
+    assert_eq!(unlit, pixel(&scene));
+    scene.radiance = Vec3::ZERO;
+    scene.materials.insert(
+        0,
+        Material {
+            emissive: Vec3::Z,
+            emissive_intensity: 3.,
+            color: Vec3::ZERO,
+            ..Default::default()
+        },
+    );
+    let emission = pixel(&scene);
+    assert!(
+        emission[2] > 210 && emission[0] == 0 && emission[1] == 0,
+        "{emission:?}"
+    );
+    scene.materials.insert(
+        0,
+        Material {
+            occlusion: Some(std::sync::Arc::new(lyoka_assets::RgbaImage::new(1, 1))),
+            ..Default::default()
+        },
+    );
+    assert_eq!(pixel(&scene), [0, 0, 0]);
+    scene.radiance = Vec3::ONE;
+    assert!(pixel(&scene)[0] > 0);
+}

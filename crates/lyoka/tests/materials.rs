@@ -1,0 +1,64 @@
+//! Material declarations reach the sampled frame without a GPU.
+use lyoka::{Vec3, assets::Assets, runtime, scene};
+use std::path::Path;
+
+#[test]
+fn surfaces_keep_parameters_while_the_light_rotates() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&root).unwrap();
+    let mut sample = |time| {
+        runtime::load(
+            include_str!("../../../examples/Surfaces.vk"),
+            &root,
+            &mut assets,
+            time,
+        )
+        .unwrap()
+    };
+    let first = sample(0.);
+    let second = sample(2.);
+    assert_ne!(first.toward_light, second.toward_light);
+    for frame in [first, second] {
+        assert_eq!(frame.materials[&1].color, frame.materials[&2].color);
+        assert!(!frame.materials[&1].unlit);
+        assert!(frame.materials[&2].unlit);
+        assert_eq!(frame.materials[&3].emissive.x, 1.);
+        assert_eq!(frame.materials[&3].emissive_intensity, 3.);
+    }
+}
+
+#[test]
+fn overrides_preserve_model_color_and_share_maps() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let src = r#"use lyoka
+view Demo {
+    Scene {
+        Camera("Eye")
+        Model("Vase",source:"Models/Vase.glb"){
+            Material("Finish", normalScale:0.25, occlusionTexture:"Models/Vase.png", occlusionStrength:0.5, emissiveTexture:"Models/Vase.png")
+        }
+    }
+}"#;
+    let frame = runtime::load(src, &root, &mut Assets::new(&root).unwrap(), 0.).unwrap();
+    let mat = &frame.meshes[0].material;
+    assert!(mat.albedo.is_some());
+    assert_eq!(mat.emissive, Vec3::ONE);
+    assert_eq!(mat.normal_scale, 0.25);
+    assert_eq!(mat.occlusion_strength, 0.5);
+    assert!(std::sync::Arc::ptr_eq(
+        mat.occlusion.as_ref().unwrap(),
+        mat.emissive_map.as_ref().unwrap()
+    ));
+    for invalid in [
+        "occlusionStrength:1.5",
+        "unlit:1",
+        "emissiveIntensity:-1",
+        "emissiveColor:\"red\"",
+        "normalScale:-2",
+    ] {
+        assert!(
+            scene::parse(&src.replace("normalScale:0.25", invalid)).is_err(),
+            "{invalid}"
+        );
+    }
+}

@@ -2,6 +2,9 @@ use crate::{Frame, Mat4, Vec3, inverse};
 use lyoka_assets::{Material, RgbaImage};
 use std::{collections::HashMap, sync::Arc};
 
+// Stride in 32-bit words. Keep aligned with Object in preview.wgsl.
+pub(super) const OBJECT_WORDS: usize = 48;
+
 pub struct Surfaces {
     pub data: Vec<f32>,
     pub pixels: Vec<u32>,
@@ -40,6 +43,16 @@ impl Surfaces {
         let base = self.map(&material.albedo)?;
         let orm = self.map(&material.orm)?;
         let normal = self.map(&material.normal)?;
+        let emission = material.emissive * material.emissive_intensity;
+        if !emission.is_finite()
+            || emission.min_element() < 0.
+            || !material.normal_scale.is_finite()
+            || !(0. ..=1.).contains(&material.occlusion_strength)
+        {
+            return Err("invalid surface parameters".into());
+        }
+        let emissive_map = self.map(&material.emissive_map)?;
+        let occlusion = self.map(&material.occlusion)?;
         self.data.extend(world.to_cols_array());
         self.data.extend(inverse(world)?.to_cols_array());
         self.data.extend(color.extend(material.metallic).to_array());
@@ -49,6 +62,15 @@ impl Surfaces {
             f32::from_bits(orm),
             f32::from_bits(normal),
         ]);
+        self.data
+            .extend(emission.extend(u8::from(material.unlit) as f32).to_array());
+        self.data.extend([
+            f32::from_bits(emissive_map),
+            f32::from_bits(occlusion),
+            material.occlusion_strength,
+            material.normal_scale,
+        ]);
+        debug_assert!(self.data.len().is_multiple_of(OBJECT_WORDS));
         Ok(())
     }
     pub fn new(frame: &Frame) -> Result<Self, String> {
@@ -73,4 +95,47 @@ impl Surfaces {
         }
         Ok(out)
     }
+}
+
+#[test]
+fn shared_maps_and_per_instance_parameters_survive_batching() {
+    use crate::{Object, Primitive};
+    let mut frame = Frame::default();
+    let map = Arc::new(RgbaImage::new(2, 2));
+    for shape in [Primitive::Plane, Primitive::Cube] {
+        frame.objects.push(Object {
+            shape,
+            world: Mat4::IDENTITY,
+            color: Vec3::ONE,
+        });
+    }
+    frame.materials.insert(
+        0,
+        Material {
+            emissive: Vec3::Y,
+            emissive_intensity: 4.,
+            emissive_map: Some(map.clone()),
+            occlusion: Some(map),
+            normal_scale: 0.5,
+            occlusion_strength: 0.75,
+            ..Default::default()
+        },
+    );
+    frame.materials.insert(
+        1,
+        Material {
+            unlit: true,
+            ..Default::default()
+        },
+    );
+    let mut s = Surfaces::new(&frame).unwrap();
+    assert_eq!(s.pixels.len(), 7);
+    crate::batch::pack(&frame, Mat4::IDENTITY, &mut s.data);
+    assert_eq!(s.data.len(), 2 * OBJECT_WORDS);
+    assert_eq!(&s.data[40..44], &[0., 0., 0., 1.]);
+    let second = &s.data[OBJECT_WORDS..];
+    assert_eq!(&second[40..44], &[0., 4., 0., 0.]);
+    assert_eq!(second[44].to_bits(), 1);
+    assert_eq!(second[45].to_bits(), 1);
+    assert_eq!(&second[46..], &[0.75, 0.5]);
 }

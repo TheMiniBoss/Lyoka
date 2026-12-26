@@ -12,7 +12,7 @@ The map groups features by use case and does not claim complete API coverage.
 | Input | CPU triangle ray queries, UVs and bounds (#8) | Input targets, hover, selection, gestures, drag constraints, event routing |
 | Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
 | Models | glTF and GLB, opaque meshes, primitives, CPU skinning | Additional primitives, editable geometry, morphs, subdivision, USD interchange |
-| Materials | PBR and textures, normal mapping, metallic and roughness | Unlit materials, transparency, occlusion, custom shaders, video and image surfaces |
+| Materials | PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Transparency, custom shaders, video and image surfaces |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
 | Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field and stereo |
 | Effects | Terrain, instancing, particles, tone mapping, bloom, fog, vignette, MSAA. Particle cones and bursts in #7 | Particle trails, sprite rendering, collision response, extensible postprocessing |

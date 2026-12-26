@@ -55,6 +55,7 @@ function New-LyokaPackage([string[]] $Platforms) {
         'examples/Models/Vase.glb' = 'examples/Models/Vase.glb'
         'examples/Models/Vase.png' = 'examples/Models/Vase.png'
         'Preview.png' = 'examples/Primitives.png'
+        'examples/Surfaces.vk' = 'examples/Surfaces.vk'
         'examples/Primitives.vk' = 'examples/Primitives.vk'
         'examples/Showroom/Showroom.veka' = 'examples/Showroom/Showroom.veka'
         'examples/Showroom/Sources/App.vk' = 'examples/Showroom/Sources/App.vk'

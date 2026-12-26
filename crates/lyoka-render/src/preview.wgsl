@@ -14,6 +14,11 @@ struct Object {
     base_map: u32,
     orm_map: u32,
     normal_map: u32,
+    emission_unlit: vec4f,
+    emissive_map: u32,
+    occlusion_map: u32,
+    occlusion_strength: f32,
+    normal_scale: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> objects: array<Object>;
@@ -104,6 +109,10 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
     return nl*((1.0-fresnel)*(1.0-metal)*base + 3.141593*distribution*visibility*fresnel);
 }
 
+fn decode_srgb(srgb:vec3f)->vec3f {
+    return select(srgb/12.92,pow((srgb+0.055)/1.055,vec3f(2.4)),srgb>vec3f(0.04045));
+}
+
 @fragment fn fs(v:Vertex)->@location(0) vec4f {
     let obj=objects[v.id];
     var n=normalize(v.normal);
@@ -112,31 +121,35 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
     let u=dpdx(v.uv);
     let v2=dpdy(v.uv);
     let det=u.x*v2.y-v2.x*u.y;
-    if obj.normal_map!=0u && abs(det)>0.000000001 {
+    if obj.normal_map!=0u && obj.normal_scale!=0. && abs(det)>0.000000001 {
         let t=normalize((dx*v2.y-dy*u.y)/det);
         let b=normalize((dy*u.x-dx*v2.x)/det);
         let local=sample_map(obj.normal_map,v.uv)*2.-1.;
-        n=normalize(t*local.x+b*local.y+n*local.z);
+        n=normalize((t*local.x+b*local.y)*obj.normal_scale+n*local.z);
     }
     let parallel=frame.effects.w>0.;
     let eye=select(normalize(frame.eye.xyz-v.world),-normalize(frame.inv_vp[2].xyz),parallel);
-    let srgb=sample_map(obj.base_map,v.uv);
-    let base=obj.base_metal.rgb*select(srgb/12.92,pow((srgb+0.055)/1.055,vec3f(2.4)),srgb>vec3f(0.04045));
-    let orm=sample_map(obj.orm_map,v.uv);
-    let metal=obj.base_metal.w*orm.b;
-    let rough=clamp(obj.roughness*orm.g,0.07,1.);
-    let sky=mix(environment(n),environment(reflect(-eye,n)),metal*(1.-rough));
-    var result=base*sky+shade(n,eye,frame.light.xyz,base,metal,rough)*frame.radiance.rgb*sunlight(v.world,n);
-    let tile=(u32(v.clip.x)/32u+(u32(frame.screen.x)+31u)/32u*(u32(v.clip.y)/32u))*2u;
-    for(var i=0u;i<tiles[tile+1u];i++){
-        let light=lights[tiles[tiles[tile]+i]];
-        let delta=light.pos.xyz-v.world;
-        let dist=max(length(delta),0.001);
-        let l=delta/dist;
-        let cutoff=clamp(1.-dist*dist/(light.pos.w*light.pos.w),0.,1.);
-        var power=cutoff*cutoff/max(dist*dist,0.01);
-        if light.energy.w>=0. {power*=smoothstep(light.energy.w,mix(light.energy.w,1.,0.2),dot(-l,light.axis.xyz));}
-        result+=shade(n,eye,l,base,metal,rough)*light.energy.rgb*power;
+    let base=obj.base_metal.rgb*decode_srgb(sample_map(obj.base_map,v.uv));
+    var result=base;
+    if obj.emission_unlit.w==0. {
+        let ao=mix(1.,sample_map(obj.occlusion_map,v.uv).r,obj.occlusion_strength);
+        let orm=sample_map(obj.orm_map,v.uv);
+        let metal=obj.base_metal.w*orm.b;
+        let rough=clamp(obj.roughness*orm.g,0.07,1.);
+        let sky=mix(environment(n),environment(reflect(-eye,n)),metal*(1.-rough));
+        result=base*sky*ao+shade(n,eye,frame.light.xyz,base,metal,rough)*frame.radiance.rgb*sunlight(v.world,n);
+        let tile=(u32(v.clip.x)/32u+(u32(frame.screen.x)+31u)/32u*(u32(v.clip.y)/32u))*2u;
+        for(var i=0u;i<tiles[tile+1u];i++){
+            let light=lights[tiles[tiles[tile]+i]];
+            let delta=light.pos.xyz-v.world;
+            let dist=max(length(delta),0.001);
+            let l=delta/dist;
+            let cutoff=clamp(1.-dist*dist/(light.pos.w*light.pos.w),0.,1.);
+            var power=cutoff*cutoff/max(dist*dist,0.01);
+            if light.energy.w>=0. {power*=smoothstep(light.energy.w,mix(light.energy.w,1.,0.2),dot(-l,light.axis.xyz));}
+            result+=shade(n,eye,l,base,metal,rough)*light.energy.rgb*power;
+        }
+        result+=obj.emission_unlit.rgb*decode_srgb(sample_map(obj.emissive_map,v.uv));
     }
     if frame.effects.z>0. {
         let scatter=pow(max(dot(-eye,frame.light.xyz),0.),12.);

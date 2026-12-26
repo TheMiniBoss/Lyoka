@@ -29,6 +29,20 @@ pub struct Material {
     pub albedo: Option<Arc<RgbaImage>>,
     /// Linear map with roughness in G and metallic in B.
     pub orm: Option<Arc<RgbaImage>>,
+    /// Ignore direct and environment lighting.
+    pub unlit: bool,
+    /// Linear emission color.
+    pub emissive: Vec3,
+    /// HDR multiplier for emission.
+    pub emissive_intensity: f32,
+    /// Emission color map in sRGB.
+    pub emissive_map: Option<Arc<RgbaImage>>,
+    /// Red channel attenuates indirect lighting.
+    pub occlusion: Option<Arc<RgbaImage>>,
+    /// Weight of the occlusion texture, from zero to one.
+    pub occlusion_strength: f32,
+    /// Scale of normal map X and Y components.
+    pub normal_scale: f32,
     /// Tangent-space normal map.
     pub normal: Option<Arc<RgbaImage>>,
 }
@@ -41,6 +55,13 @@ impl Default for Material {
             albedo: None,
             orm: None,
             normal: None,
+            normal_scale: 1.,
+            unlit: false,
+            emissive: Vec3::ZERO,
+            emissive_intensity: 1.,
+            emissive_map: None,
+            occlusion: None,
+            occlusion_strength: 1.,
         }
     }
 }

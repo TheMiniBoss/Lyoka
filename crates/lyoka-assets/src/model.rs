@@ -114,6 +114,19 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
                 roughness: pbr.roughness_factor(),
                 albedo: pbr.base_color_texture().map(texture).transpose()?,
                 orm: pbr.metallic_roughness_texture().map(texture).transpose()?,
+                unlit: surface.unlit(),
+                emissive: Vec3::from_array(surface.emissive_factor()),
+                emissive_intensity: surface.emissive_strength().unwrap_or(1.),
+                emissive_map: surface.emissive_texture().map(texture).transpose()?,
+                occlusion: match surface.occlusion_texture() {
+                    Some(o) if o.tex_coord() == 0 => {
+                        Some(images[o.texture().source().index()].clone())
+                    }
+                    Some(_) => return Err("only TEXCOORD_0 is supported".into()),
+                    None => None,
+                },
+                occlusion_strength: surface.occlusion_texture().map_or(1., |o| o.strength()),
+                normal_scale: surface.normal_texture().map_or(1., |n| n.scale()),
                 normal: match surface.normal_texture() {
                     Some(n) if n.tex_coord() == 0 => {
                         Some(images[n.texture().source().index()].clone())
