@@ -19,28 +19,27 @@ stretches its end caps. All three support color and Material children.
 
 | Area | Available in Lyoka or in review | Remaining work |
 | --- | --- | --- |
-| Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8) | Component change events, subscriptions, action dispatch, persistence |
+| Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8), local subscriptions and named actions | Scene persistence, network delivery |
 | Presentation | Native Scene viewport, editor hierarchy and inspector | View attachments, overlays, multiple viewports, 3D UI |
 | Input | CPU triangle ray queries, UVs and bounds (#8) | Input targets, hover, selection, gestures, drag constraints, event routing |
-| Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
-| Models | glTF and GLB, opaque meshes, primitives, CPU skinning | Additional primitives, editable geometry, morphs, subdivision, USD interchange |
-| [Blend shapes](https://developer.apple.com/documentation/realitykit/blendshapeweightscomponent) | Indexed position and normal deltas, per-instance weights, step, linear and cubic tracks before skinning | Per-node override sets, named controls, sparse data and tangent deltas |
+| Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8), transform events (#9) | Timelines with multiple tracks, blending, playback controllers and imported clip events |
+| Models | glTF and GLB triangle lists, strips and fans, sparse accessors, CPU skinning and morph targets | Editable geometry, subdivision, additional UV sets, USD interchange |
+| [Blend shapes](https://developer.apple.com/documentation/realitykit/blendshapeweightscomponent) | Dense and sparse indexed position and normal deltas, per-instance weights, step, linear and cubic tracks before skinning | Per-node override sets, named controls and tangent deltas |
 | Materials | [Opacity threshold](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/opacitythreshold), glTF MASK and BLEND, [transparent layers](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/blending-swift.enum), PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Order-independent transparency, refraction, custom shaders, video and image surfaces |
 | Mesh generation | Cube, sphere, plane, cylinder, cone, capsule | Rounded boxes, extruded text |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
-| Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field and stereo |
+| Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field |
 | Effects | Terrain, instancing, particles, tone mapping, bloom, fog, vignette, MSAA. Particle cones and bursts in #7 | Particle trails, sprite rendering, collision response, extensible postprocessing |
-| Physics | Rapier bodies, terrain, restitution, friction. Gravity, damping and spin in #6 | Collision groups, triggers, contact events, joints, force fields, cloth, continuous kinematic targets |
+| Physics | Rapier bodies, terrain, restitution, friction. Collision groups, triggers and contact events. Gravity, damping and spin in #6. Fixed, ball, hinge, slider, rope and spring joints with local anchors | Per-axis pin frames, force fields, cloth, continuous kinematic targets |
 | Characters and navigation | Imported skeletal clips | Character controllers, inverse kinematics, navigation mesh generation and path following |
 | Audio and media | No scene audio playback | Spatial sources, listeners, mixing, attenuation, reverb, streaming and video textures |
 | Synchronization | Local scene sampling | Network ownership, synchronization of state and events, conflict handling |
-| Anchoring and capture | Local parent spaces | Device and world anchors, plane and image tracking, occlusion from depth, object capture |
 | Performance | Culling, GPU caches, instancing, profiling | Query acceleration, GPU-driven updates, LOD, resource budgets |
 
-For device tracking, capture and immersive presentation, verify the host API,
-device permissions and hardware on each platform. A desktop transform alone
-does not establish a tracked anchor. Test native input and graphics on each
-supported host. A Linux headless check only covers the staged host path.
+The scope is desktop 3D on Windows and macOS. AR, VR, headset rendering,
+tracked anchors and real-world capture are excluded. Test native input and
+graphics on each supported host. A Linux headless check only covers the staged
+host path.
 
 ## Custom behavior in Rust
 

@@ -1,5 +1,5 @@
 use super::*;
-use gltf::{buffer, mesh::Mode};
+use gltf::buffer;
 
 /// A validated glTF scene. Meshes share their decoded textures.
 pub struct Model {
@@ -46,26 +46,7 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
         }
         buffers.push(data);
     }
-    for v in document.views() {
-        if v.offset().saturating_add(v.length()) > buffers[v.buffer().index()].len() {
-            return Err("buffer view out of bounds".into());
-        }
-    }
-    for a in document.accessors() {
-        if a.sparse().is_some() || a.count() == 0 || a.count() > 6_000_000 {
-            return Err("sparse, empty or oversized accessor".into());
-        }
-        let view = a.view().ok_or("missing accessor view")?;
-        let stride = view.stride().unwrap_or(a.size());
-        if stride < a.size()
-            || a.offset()
-                .saturating_add((a.count() - 1).saturating_mul(stride))
-                .saturating_add(a.size())
-                > view.length()
-        {
-            return Err("accessor out of bounds".into());
-        }
-    }
+    geometry::validate(&document, &buffers)?;
     let mut images = Vec::new();
     for image in document.images() {
         let pixels = match image.source() {
@@ -111,9 +92,6 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
                     .any(|w| w.len() != count || w.iter().any(|v| !v.is_finite()))
             {
                 return Err("inconsistent morph target count or weights".into());
-            }
-            if primitive.mode() != Mode::Triangles {
-                return Err("only triangle lists are supported".into());
             }
             let surface = primitive.material();
             use gltf::material::AlphaMode;
@@ -194,11 +172,7 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
             } else {
                 (0..positions.len() as u32).collect()
             };
-            if !indices.len().is_multiple_of(3)
-                || indices.iter().any(|&i| i as usize >= positions.len())
-            {
-                return Err("invalid triangle indices".into());
-            }
+            let indices = geometry::triangles(primitive.mode(), indices, positions.len())?;
             let mut vertices = Vec::with_capacity(indices.len());
             let mut weights = Vec::new();
             for tri in indices.as_chunks::<3>().0 {

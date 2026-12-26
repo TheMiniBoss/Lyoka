@@ -10,7 +10,7 @@ The following features work in the offscreen pipeline independently of step 8.
 
 | Step | Available today | Further engine work |
 | --- | --- | --- |
-| 9 | glTF and GLB opaque, masked and blended triangles, node hierarchy, UV0, PNG and JPEG | Refraction, sparse accessors and additional UV sets |
+| 9 | glTF and GLB opaque, masked and blended triangles, strips, fans, sparse accessors, node hierarchy, UV0, PNG and JPEG | Refraction and additional UV sets |
 | 10 | Parallel model preload, session caches and dependency metadata checks | Streaming and budgeted eviction |
 | 11 | GGX shading, normal, base color and metallic-roughness textures | More glTF material extensions |
 | 12 | Luma directional, point, spot and sampled rectangular lights with color temperature | More accurate area lighting |
