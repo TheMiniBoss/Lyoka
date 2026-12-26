@@ -99,6 +99,8 @@ fn surface(
         mat.emissive = Vec3::ONE;
     }
     mat.emissive_intensity = number(node, "emissiveIntensity", mat.emissive_intensity);
+    mat.opacity = number(node, "opacity", mat.opacity);
+    mat.opacity_threshold = number(node, "opacityThreshold", mat.opacity_threshold);
     mat.normal_scale = number(node, "normalScale", mat.normal_scale);
     mat.occlusion_strength = number(node, "occlusionStrength", mat.occlusion_strength);
     if let Some(path) = node.arg("emissiveTexture").and_then(Value::as_str) {

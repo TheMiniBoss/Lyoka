@@ -334,7 +334,12 @@ impl Renderer {
                 entry_point: Some("shadow_vs"),
                 ..descriptor.vertex
             },
-            fragment: None,
+            fragment: Some(w::FragmentState {
+                module: &module,
+                entry_point: Some("shadow_fs"),
+                targets: &[],
+                compilation_options: Default::default(),
+            }),
             multisample: Default::default(),
             ..descriptor
         });
@@ -467,6 +472,10 @@ impl Renderer {
                     w::BindGroupEntry {
                         binding: 1,
                         resource: models.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 2,
+                        resource: pixels.as_entire_binding(),
                     },
                 ],
             })

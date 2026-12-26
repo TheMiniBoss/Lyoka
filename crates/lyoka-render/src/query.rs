@@ -219,6 +219,10 @@ impl Frame {
                     continue;
                 }
             }
+            let material = match geometry {
+                Geometry::Object(i) => self.materials.get(&i),
+                Geometry::Mesh(i) => Some(&self.meshes[i].material),
+            };
             let mut nearest = None;
             let mut distance = limit;
             for tri in vertices.as_chunks::<3>().0 {
@@ -249,12 +253,16 @@ impl Frame {
                     continue;
                 };
                 let uv = |k: usize| tri[0][k] * (1. - u - v) + tri[1][k] * u + tri[2][k] * v;
+                let uv = [uv(6), uv(7)];
+                if material.is_some_and(|m| !covered(m, uv)) {
+                    continue;
+                }
                 nearest = Some(Hit {
                     geometry,
                     distance: t,
                     position: origin + dir * t,
                     normal: normal * det.signum(),
-                    uv: [uv(6), uv(7)],
+                    uv,
                 });
                 distance = t;
             }
@@ -356,4 +364,66 @@ fn parallel_rays_and_custom_clip_planes() {
     assert_eq!(hit.geometry, Geometry::Object(1));
     assert_eq!(hit.distance, 3.5);
     assert!(frame.buffers(800, 400).is_ok());
+}
+
+// Match preview.wgsl's bilinear repeat sampler, including the half-texel
+// offset at UV boundaries. Alpha is linear even when RGB is sRGB.
+fn covered(mat: &lyoka_assets::Material, [u, v]: [f32; 2]) -> bool {
+    if mat.opacity_threshold == 0. {
+        return true;
+    }
+    let Some(map) = &mat.albedo else {
+        return mat.opacity >= mat.opacity_threshold;
+    };
+    let (w, h) = map.dimensions();
+    if w == 0 || h == 0 {
+        return false;
+    }
+    let axis = |uv: f32, n: u32| {
+        let p = ((uv - uv.floor()) + 1.) * n as f32 - 0.5;
+        let i = p as u32 % n;
+        (i, (i + 1) % n, p.fract())
+    };
+    let (x, x1, tx) = axis(u, w);
+    let (y, y1, ty) = axis(v, h);
+    let alpha = |x, y| f32::from(map.get_pixel(x, y)[3]) / 255.;
+    let row = |j| alpha(x, j) * (1. - tx) + alpha(x1, j) * tx;
+    (row(y) * (1. - ty) + row(y1) * ty) * mat.opacity >= mat.opacity_threshold
+}
+
+#[test]
+fn picking_through_a_mask_uses_filtered_alpha_and_inclusive_threshold() {
+    use crate::{Material, Object, Primitive};
+    let mut scene = Frame::default();
+    for z in [0., -1.] {
+        scene.objects.push(Object {
+            shape: Primitive::Plane,
+            world: Mat4::from_translation(Vec3::Y * z),
+            color: Vec3::ONE,
+        });
+    }
+    let map =
+        lyoka_assets::RgbaImage::from_raw(2, 1, vec![255, 255, 255, 0, 0, 0, 0, 255]).unwrap();
+    let mut mat = Material {
+        albedo: Some(map.into()),
+        opacity: 0.5,
+        opacity_threshold: 0.25,
+        ..Default::default()
+    };
+    assert!(covered(&mat, [0., -0.5]));
+    assert!(covered(&mat, [-0.25, 0.]));
+    assert!(!covered(&mat, [1.25, 0.]));
+    mat.opacity_threshold = 0.;
+    assert!(covered(&mat, [0.25, 0.5]));
+    mat.opacity_threshold = 0.25;
+    scene.materials.insert(0, mat);
+    let hit = |x| {
+        scene
+            .raycast(Vec3::new(x, 1., 0.), Vec3::NEG_Y, 3.)
+            .unwrap()[0]
+            .geometry
+    };
+    assert_eq!(hit(-0.25), Geometry::Object(1));
+    assert_eq!(hit(0.), Geometry::Object(0));
+    assert_eq!(hit(0.25), Geometry::Object(0));
 }

@@ -174,6 +174,8 @@ surface. Imported values persist for unspecified properties.
 
 | Property | Behavior |
 | --- | --- |
+| `opacityThreshold` | Discard samples whose texture alpha times opacity is below this value (0 to 1). Default 0 keeps the entire surface. |
+| `opacity` | Mask multiplier from 0 to 1, default 1. Only affects surfaces with a positive threshold. |
 | `unlit` | Use base color and texture without direct light, sky light or emission. Fog, exposure and display effects still apply. |
 | `emissiveColor` | RGB color in `#RRGGBB`. Defaults to black. |
 | `emissiveIntensity` | Nonnegative multiplier in linear color space. Defaults to 1. Values above 1 can trigger bloom. |
@@ -186,6 +188,13 @@ Emission brightens the surface itself. Add a light to illuminate nearby
 objects. glTF and GLB imports read the emission factor, emission and
 occlusion maps, occlusion strength, normal scale, `KHR_materials_unlit`
 and `KHR_materials_emissive_strength`. Textures use the first UV set.
+
+For a cutout, add `Material("Leaves", texture:"leaves.png", opacityThreshold:0.5)`
+to a shape. Use a PNG with an alpha channel. This produces solid pixels and
+holes in the color pass, directional shadows and visual picking. Physics
+colliders keep their original shape. glTF MASK uses the base color factor's
+alpha and defaults to a cutoff of 0.5. OPAQUE ignores alpha. BLEND and
+partial transmission through glass are unsupported.
 
 ## Veka scenes
 

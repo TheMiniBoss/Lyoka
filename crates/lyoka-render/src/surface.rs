@@ -3,7 +3,7 @@ use lyoka_assets::{Material, RgbaImage};
 use std::{collections::HashMap, sync::Arc};
 
 // Stride in 32-bit words. Keep aligned with Object in preview.wgsl.
-pub(super) const OBJECT_WORDS: usize = 48;
+pub(super) const OBJECT_WORDS: usize = 52;
 
 pub struct Surfaces {
     pub data: Vec<f32>,
@@ -46,6 +46,9 @@ impl Surfaces {
         let emission = material.emissive * material.emissive_intensity;
         if !emission.is_finite()
             || emission.min_element() < 0.
+            || !(0. ..=1.).contains(&material.opacity)
+            || !material.opacity_threshold.is_finite()
+            || material.opacity_threshold < 0.
             || !material.normal_scale.is_finite()
             || !(0. ..=1.).contains(&material.occlusion_strength)
         {
@@ -69,6 +72,10 @@ impl Surfaces {
             f32::from_bits(occlusion),
             material.occlusion_strength,
             material.normal_scale,
+            material.opacity,
+            material.opacity_threshold,
+            0.,
+            0.,
         ]);
         debug_assert!(self.data.len().is_multiple_of(OBJECT_WORDS));
         Ok(())
@@ -116,6 +123,8 @@ fn shared_maps_and_per_instance_parameters_survive_batching() {
             emissive_intensity: 4.,
             emissive_map: Some(map.clone()),
             occlusion: Some(map),
+            opacity: 0.6,
+            opacity_threshold: 0.3,
             normal_scale: 0.5,
             occlusion_strength: 0.75,
             ..Default::default()
@@ -137,5 +146,5 @@ fn shared_maps_and_per_instance_parameters_survive_batching() {
     assert_eq!(&second[40..44], &[0., 4., 0., 0.]);
     assert_eq!(second[44].to_bits(), 1);
     assert_eq!(second[45].to_bits(), 1);
-    assert_eq!(&second[46..], &[0.75, 0.5]);
+    assert_eq!(&second[46..50], &[0.75, 0.5, 0.6, 0.3]);
 }

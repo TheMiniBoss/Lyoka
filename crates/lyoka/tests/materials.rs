@@ -35,7 +35,7 @@ view Demo {
     Scene {
         Camera("Eye")
         Model("Vase",source:"Models/Vase.glb"){
-            Material("Finish", normalScale:0.25, occlusionTexture:"Models/Vase.png", occlusionStrength:0.5, emissiveTexture:"Models/Vase.png")
+            Material("Finish", opacityThreshold:0.3, opacity:0.75, normalScale:0.25, occlusionTexture:"Models/Vase.png", occlusionStrength:0.5, emissiveTexture:"Models/Vase.png")
         }
     }
 }"#;
@@ -43,12 +43,20 @@ view Demo {
     let mat = &frame.meshes[0].material;
     assert!(mat.albedo.is_some());
     assert_eq!(mat.emissive, Vec3::ONE);
+    assert_eq!(mat.opacity, 0.75);
+    assert_eq!(mat.opacity_threshold, 0.3);
     assert_eq!(mat.normal_scale, 0.25);
     assert_eq!(mat.occlusion_strength, 0.5);
     assert!(std::sync::Arc::ptr_eq(
         mat.occlusion.as_ref().unwrap(),
         mat.emissive_map.as_ref().unwrap()
     ));
+    for (from, to) in [
+        ("opacityThreshold:0.3", "opacityThreshold:-0.1"),
+        ("opacity:0.75", "opacity:1.2"),
+    ] {
+        assert!(scene::parse(&src.replace(from, to)).is_err());
+    }
     for invalid in [
         "occlusionStrength:1.5",
         "unlit:1",
