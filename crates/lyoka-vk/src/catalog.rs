@@ -9,6 +9,10 @@ pub enum Kind {
     Flag,
     /// Three finite numbers.
     Vector,
+    /// Vector that can be normalized to a unit direction.
+    Direction,
+    /// Full particle cone angle, from 0 to 360 degrees.
+    Spread,
     /// Two positive numbers.
     Size,
     /// Degrees strictly between zero and 180.
@@ -53,6 +57,13 @@ pub const COMPONENTS: &[Component] = &[
         name: "Particles",
         properties: &[
             ("count", Count),
+            ("direction", Direction),
+            ("spread", Spread),
+            ("gravity", Vector),
+            ("burst", Flag),
+            ("delay", Intensity),
+            ("endColor", Color),
+            ("endRadius", Intensity),
             ("speed", Intensity),
             ("lifetime", Positive),
             ("radius", Positive),

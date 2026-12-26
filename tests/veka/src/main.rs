@@ -12,7 +12,15 @@ fn stage_debug(root: &Path, project: &Path) -> PathBuf {
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
-    std::fs::copy(root.join("plugin.vk"), plugin.join("plugin.vk")).unwrap();
+    let manifest = std::fs::read_to_string(root.join("plugin.vk")).unwrap();
+    // Only the staged host test loads a local Linux build.
+    #[cfg(target_os = "linux")]
+    let manifest = manifest.replacen(
+        "binaries: {",
+        &format!("binaries: {{ linux: \"bin/{binary}\","),
+        1,
+    );
+    std::fs::write(plugin.join("plugin.vk"), manifest).unwrap();
     std::fs::copy(
         root.join("target/debug").join(&binary),
         plugin.join("bin").join(binary),

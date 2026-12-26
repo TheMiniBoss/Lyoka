@@ -11,7 +11,7 @@ pub(crate) fn color(node: &ChildView) -> Vec3 {
     };
     linear(hex)
 }
-fn linear(hex: &str) -> Vec3 {
+pub(crate) fn linear(hex: &str) -> Vec3 {
     // The shared declaration validator requires #RRGGBB.
     let channel = |start: usize| {
         let v = u8::from_str_radix(&hex[start..start + 2], 16).unwrap() as f32 / 255.;

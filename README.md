@@ -172,6 +172,21 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |
 | `lyoka.Particles` | `count` (0–4096), `speed`, `lifetime`, `radius`, `color` |
 
+[Jets.vk](examples/Jets.vk) combines a narrow jet and a spherical emitter.
+`direction` is a nonzero local axis (default +Y). `spread` is the full cone
+angle in degrees. Use 0 for a straight stream, 180 for a hemisphere or 360
+for a sphere. With a spread, `speed` sets the launch speed in m/s.
+Omitting spread preserves the original fountain with its axial speed.
+`gravity` sets local acceleration in m/s² and defaults to `[0, -9.81, 0]`.
+Rotate the emitter to turn both the jet and its gravity.
+
+Set `burst: true` to launch all particles together once per scene playback.
+`delay` postpones either a burst or a continuous emitter by that many seconds.
+In Jets.vk the burst starts at 0.25 s and disappears at 1.45 s. Seek back
+to replay it. Each particle blends toward `endColor` in linear RGB and
+interpolates its radius toward `endRadius` in local units. Without these
+options, particles keep their initial color and shrink as before.
+
 Asset paths use forward slashes relative to the scene. Keep dependencies
 inside its directory for CLI rendering and inside the configured root for MCP.
 
