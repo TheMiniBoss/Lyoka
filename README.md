@@ -158,7 +158,7 @@ or to the exported application.
   Indentation follows nesting. Select a row to jump to its code.
 - **Lyoka Properties** on the right follows the selection in the file.
   Select a scene to turn autoplay on or choose half, normal or double speed.
-  Select an animated Model to set its speed, looping and auto-reverse.
+  Select an animated Model or ClipTrack to set speed, looping and auto-reverse.
   Select a node to adjust position and scale by 0.25 or rotation by 5°
   on each axis. Explicit parents and component properties are shown as
   written. Computed values stay read-only.
@@ -195,7 +195,44 @@ Restart replays from zero. A completed clip holds its endpoint.
 for all cycles crossed. For authored scenes, reuse a `runtime::Playback`
 and read `clip_events()` after each successful sample for model names and
 transitions. The first sample, scene changes and backward seeks establish
-a baseline without replaying old events. Results follow declaration order.
+a baseline without replaying old events. Events follow model order, then
+the base clip and each track in declaration order.
+
+## Layering animations
+
+[Tracks.vk](examples/Tracks.vk) combines a fixed starting pose with two
+overlapping tracks. For a permanent crossfade to a second clip, leave out
+the duration of the new track.
+
+```vk
+Model("Crystal", source: "Models/Gem.gltf", animation: "Steps") {
+    ClipTrack("Change", animation: "Pulse", delay: 1, fadeIn: 0.75)
+}
+```
+
+Each track targets its parent Model. An explicit `parent` can refer to a
+later declaration. Start with the model's animation or its rest pose and
+mix tracks from top to bottom in source order. Each new track blends into
+the result so far. A weight of 1 replaces that result. A weight of 0 keeps
+it unchanged. A track's timing is independent of the model's speed.
+
+| Track control | Behavior |
+| --- | --- |
+| `delay`, `duration` | Start in scene seconds and optional active length. The end time is exclusive. |
+| `timeOffset`, `speed`, `looping`, `autoreverses` | Follow the imported clip rules above. Use speed 0 to mix in a fixed pose. |
+| `weight` | Peak influence from 0 to 1. Defaults to 1. |
+| `fadeIn`, `fadeOut` | Linear ramps in scene seconds, default 0. A fade-out needs a duration. Both ramps must fit inside the active interval. |
+| `keyedOnly` | If true, preserve channels absent from this track. Otherwise blend those channels toward the model's rest pose. |
+| `enabled` | Set false to remove a track from playback and event reporting. |
+
+Tracks emit loop and completion events under their own names while their
+clocks advance, even at zero weight. Ending the active interval does not
+synthesize a clip completion. In Rust, capture controller poses with
+`layer(weight)`, optionally call `keyed_only()`, then pass the snapshots to
+`Model::sample_layers`. All controllers must reference the same model.
+Translations, scales and morph weights interpolate linearly. Rotations use
+shortest-path quaternion interpolation. Mixing precedes skinning and explicit
+model weights still take precedence.
 
 ## Blend shapes and clips
 
@@ -321,6 +358,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.PointLight`, `lyoka.SpotLight`, `lyoka.AreaLight` | `range`, `intensity`, `color`, `temperature`. Spots accept `angle` and areas require `size` |
 | `lyoka.Environment` | `sky`, `hdr` (Radiance), `exposure`, `fog`, `bloom`, `vignette` |
 | `lyoka.Landscape` | Required `size: [width, depth]`, optional `heightmap` (red channel), `height`, `resolution` (2–256), `vegetation` (0–4096), `texture`, `color` |
+| `lyoka.ClipTrack` | Required `animation` and Model parent. Supports independent playback, fades, weight and keyed-only overlays |
 | `lyoka.Model` | Required `source` (.gltf or .glb), optional `animation`, `speed`, `looping`, `autoreverses`, `delay`, `timeOffset` and `blendShapeWeights` |
 | `lyoka.Material` | Required `parent`, optional `color`, `metallic`, `roughness`, `texture`, `metallicRoughnessTexture`, `normalTexture` |
 | `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |

@@ -361,7 +361,8 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     let name = node_name(d);
     let title = font(verbatim(name.as_deref().unwrap_or(component)), "title3")?;
     let mut rows = vec![title];
-    if component == "Model" && editor::argument(&d.id, "animation").is_some() {
+    if matches!(component, "Model" | "ClipTrack") && editor::argument(&d.id, "animation").is_some()
+    {
         rows.push(playback(d, &looping, &speed, Some(&reverse))?);
     }
     let mut about = Vec::new();

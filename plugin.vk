@@ -12,7 +12,7 @@
         windows: "bin/veka_plugin_lyoka.dll",
         macos: "bin/libveka_plugin_lyoka.dylib",
     },
-    views: ["Scene", "Entity", "Camera", "Model", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
+    views: ["Scene", "Entity", "Camera", "Model", "ClipTrack", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
             "Landscape", "RigidBody", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
@@ -47,6 +47,18 @@
                 delay: "scene seconds before advancing", timeOffset: "initial clip seconds",
                 blendShapeWeights: "one number per morph target", parent: "text",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        ClipTrack: {
+            doc: "Mix a clip into its parent Model in declaration order.",
+            unlabeled: { name: "text" },
+            params: {
+                animation: "clip name or index", speed: "0 or more", looping: "true by default",
+                autoreverses: "return to first key", delay: "start in scene seconds",
+                timeOffset: "initial clip seconds", duration: "positive scene seconds",
+                fadeIn: "seconds", fadeOut: "seconds, requires duration", weight: "0 to 1",
+                keyedOnly: "affect animated channels only", enabled: "true by default",
+                parent: "Model name", position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },
         Material: {

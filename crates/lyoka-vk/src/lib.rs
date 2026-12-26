@@ -121,6 +121,17 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if component.name == "ClipTrack" {
+        let duration = view.arg("duration").and_then(number);
+        let fade_in = view.arg("fadeIn").and_then(number).unwrap_or(0.);
+        let fade_out = view.arg("fadeOut").and_then(number).unwrap_or(0.);
+        if fade_out > 0. && duration.is_none() {
+            return Err(format!("{id}: fadeOut requires duration"));
+        }
+        if duration.is_some_and(|d| fade_in + fade_out > d) {
+            return Err(format!("{id}: fades exceed track duration"));
+        }
+    }
     if component.name == "Model"
         && view.arg("animation").is_none()
         && ["looping", "autoreverses", "delay", "timeOffset"]
@@ -180,7 +191,7 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
                 .set_enabled(entity, false)
                 .map_err(|e| (index, e.to_string()))?;
         }
-        if names.insert(id, entity).is_some() {
+        if names.insert(id, (entity, child.name.as_str())).is_some() {
             return Err((index, format!("duplicate name: {id}")));
         }
         scene
@@ -192,9 +203,12 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
     for (index, (child, entity)) in children.iter().zip(&entities).enumerate() {
         if let Some(parent) = child.arg("parent").and_then(Value::as_str) {
             let id = name(child).map_err(|e| (index, e))?;
-            let target = names
+            let (target, kind) = names
                 .get(parent)
                 .ok_or_else(|| (index, format!("{id}: unknown parent {parent}")))?;
+            if child.name == "lyoka.ClipTrack" && *kind != "lyoka.Model" {
+                return Err((index, format!("{id}: ClipTrack parent must be a Model")));
+            }
             scene
                 .set_parent(*entity, Some(*target))
                 .map_err(|e| (index, format!("{id}: {e}")))?;

@@ -226,8 +226,20 @@ impl Playback {
         let mut camera = false;
         let mut light = false;
         let mut environment = false;
+        let mut tracks = std::collections::HashMap::<String, Vec<ChildView>>::new();
         let mut overrides = std::collections::HashMap::new();
         for n in &scene.nodes {
+            if n.declaration.name == "lyoka.ClipTrack" {
+                let parent = n
+                    .declaration
+                    .arg("parent")
+                    .and_then(Value::as_str)
+                    .ok_or("missing track parent")?;
+                tracks
+                    .entry(parent.into())
+                    .or_default()
+                    .push(n.declaration.clone());
+            }
             if n.declaration.name == "lyoka.Material" {
                 let target = n
                     .declaration
@@ -251,6 +263,7 @@ impl Playback {
                 "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
                     continue;
                 }
+                "lyoka.ClipTrack" => continue,
                 "lyoka.Landscape" => {
                     entry.terrain = Some(terrain_index);
                     terrain_index += 1;
@@ -296,34 +309,17 @@ impl Playback {
                         _ => None,
                     };
                     let model = assets.model(base, path)?;
-                    let mut meshes = if let Some(key) =
-                        node.arg("animation").and_then(Value::as_str)
-                    {
-                        use lyoka_assets::ClipMode;
-                        let looping = !matches!(node.arg("looping"), Some(Value::Bool(false)));
-                        let reverse = matches!(node.arg("autoreverses"), Some(Value::Bool(true)));
-                        let mode = match (looping, reverse) {
-                            (true, false) => ClipMode::Loop,
-                            (false, false) => ClipMode::Once,
-                            (true, true) => ClipMode::PingPong,
-                            (false, true) => ClipMode::OnceAndBack,
-                        };
-                        let mut player = model.play(key, mode)?;
-                        let delay = number(node, "delay", 0.);
-                        let offset = f64::from(number(node, "timeOffset", 0.));
-                        let speed = f64::from(number(node, "speed", 1.));
-                        let cursor = |t: f32| offset + f64::from((t - delay).max(0.)) * speed;
-                        let now = cursor(time);
-                        if let Some(previous) = self.previous_time.filter(|p| *p < time)
-                            && let Some(event) = player.event_between(cursor(previous), now)?
+                    let name = lyoka_vk::name(node)?;
+                    let mut layers = Vec::new();
+                    let extra = tracks.remove(name).unwrap_or_default();
+                    for track in std::iter::once(node).chain(&extra) {
+                        if let Some(layer) =
+                            clip_layer(&model, track, time, self.previous_time, &mut events)?
                         {
-                            events.push((lyoka_vk::name(node)?.into(), event));
+                            layers.push(layer);
                         }
-                        player.seek(now)?;
-                        player.sample(world, weights.as_deref())?
-                    } else {
-                        model.sample_with_weights(world, None, 0., weights.as_deref())?
-                    };
+                    }
+                    let mut meshes = model.sample_layers(world, &layers, weights.as_deref())?;
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {
                             surface(&mat, &mut mesh.material, assets, base)?;
@@ -466,6 +462,60 @@ pub fn export(
         output.display()
     );
     Ok(())
+}
+
+fn clip_layer<'a>(
+    model: &'a lyoka_assets::Model,
+    node: &ChildView,
+    time: f32,
+    previous: Option<f32>,
+    events: &mut Vec<(String, lyoka_assets::ClipEvent)>,
+) -> Result<Option<lyoka_assets::ClipLayer<'a>>, String> {
+    use lyoka_assets::ClipMode;
+    let Some(key) = node.arg("animation").and_then(Value::as_str) else {
+        return Ok(None);
+    };
+    let flag = |name| matches!(node.arg(name), Some(Value::Bool(true)));
+    let looping = !matches!(node.arg("looping"), Some(Value::Bool(false)));
+    let mode = match (looping, flag("autoreverses")) {
+        (true, false) => ClipMode::Loop,
+        (false, false) => ClipMode::Once,
+        (true, true) => ClipMode::PingPong,
+        (false, true) => ClipMode::OnceAndBack,
+    };
+    let mut player = model.play(key, mode)?;
+    let delay = number(node, "delay", 0.);
+    let duration = number(node, "duration", f32::INFINITY);
+    let offset = f64::from(number(node, "timeOffset", 0.));
+    let speed = f64::from(number(node, "speed", 1.));
+    let cursor = |t: f32| offset + f64::from((t - delay).clamp(0., duration)) * speed;
+    let now = cursor(time);
+    if let Some(previous) = previous.filter(|p| *p < time)
+        && let Some(event) = player.event_between(cursor(previous), now)?
+    {
+        events.push((lyoka_vk::name(node)?.into(), event));
+    }
+    let elapsed = time - delay;
+    if node.name == "lyoka.ClipTrack" && (elapsed < 0. || elapsed >= duration) {
+        return Ok(None);
+    }
+    let ramp = |name, seconds: f32| {
+        let length = number(node, name, 0.);
+        if length > 0. {
+            (seconds / length).clamp(0., 1.)
+        } else {
+            1.
+        }
+    };
+    let weight =
+        number(node, "weight", 1.) * ramp("fadeIn", elapsed) * ramp("fadeOut", duration - elapsed);
+    player.seek(now)?;
+    let layer = player.layer(weight)?;
+    Ok(Some(if flag("keyedOnly") {
+        layer.keyed_only()
+    } else {
+        layer
+    }))
 }
 
 #[cfg(test)]

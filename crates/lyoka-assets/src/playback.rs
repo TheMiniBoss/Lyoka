@@ -94,7 +94,25 @@ impl Model {
     }
 }
 
-impl ClipController<'_> {
+/// A snapshot of one controller, mixed in declaration order before skinning.
+pub struct ClipLayer<'a> {
+    pub(crate) model: &'a Model,
+    pub(crate) clip: gltf::Animation<'a>,
+    pub(crate) time: f32,
+    pub(crate) weight: f32,
+    pub(crate) partial: bool,
+}
+
+impl ClipLayer<'_> {
+    /// Affect only channels keyed by this clip. By default, missing channels
+    /// fade toward the model's rest pose as part of a full crossfade.
+    pub fn keyed_only(mut self) -> Self {
+        self.partial = true;
+        self
+    }
+}
+
+impl<'a> ClipController<'a> {
     /// One-way clip duration before speed scaling.
     pub fn duration(&self) -> f64 {
         self.duration
@@ -211,9 +229,22 @@ impl ClipController<'_> {
             )
         }
     }
+    /// Capture the current pose and its contribution from zero to one.
+    pub fn layer(&self, weight: f32) -> Result<ClipLayer<'a>> {
+        if !(0. ..=1.).contains(&weight) {
+            return Err("invalid animation layer weight".into());
+        }
+        Ok(ClipLayer {
+            model: self.model,
+            clip: self.clip.clone(),
+            time: self.time() as f32,
+            weight,
+            partial: false,
+        })
+    }
+
     /// Resolve the current pose, with optional per-instance morph weights.
     pub fn sample(&self, world: Mat4, weights: Option<&[f32]>) -> Result<Vec<Mesh>> {
-        self.model
-            .pose(world, Some((&self.clip, self.time() as f32)), weights)
+        self.model.sample_layers(world, &[self.layer(1.)?], weights)
     }
 }
