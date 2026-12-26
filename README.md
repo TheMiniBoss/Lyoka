@@ -112,6 +112,8 @@ and keeps their subtrees intact. Cycles and foreign handles are rejected.
 
 ## Spatial operations
 
+See the [capability map and Rust systems example](docs/REALITYKIT.md).
+
 `Scene` converts positions, directions and surface normals between entity
 spaces. Pass `None` for the world. `set_position` uses the same convention.
 `look_at` aims local −Z at a world target. `reparent_preserving_world`

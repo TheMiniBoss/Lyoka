@@ -132,7 +132,11 @@ impl Scene {
         let root = self.spawn();
         let mut pending = vec![(source, root)];
         while let Some((original, copy)) = pending.pop() {
-            self.set_local_transform(copy, self.local_transform(original)?)?;
+            self.world
+                .entity_mut(original.id)
+                .clone_with_opt_out(copy.id, |builder| {
+                    builder.deny::<(bevy_ecs::hierarchy::ChildOf, bevy_ecs::hierarchy::Children)>();
+                });
             if recursive {
                 let children: Vec<_> = self.children(original)?.collect();
                 for child in children {

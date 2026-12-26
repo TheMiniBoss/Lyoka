@@ -89,3 +89,46 @@ fn invalid_reparent_is_atomic() {
         assert_eq!(scene.parent(b), Ok(None));
     }
 }
+
+#[test]
+fn components_follow_clones_and_systems_observe_active_state() {
+    #[derive(Clone, Debug, PartialEq)]
+    struct Health(f32);
+    let mut scene = Scene::new();
+    let parent = scene.spawn();
+    let child = scene.spawn();
+    scene.set_parent(child, Some(parent)).unwrap();
+    scene.set_name(child, "Player").unwrap();
+    assert_eq!(scene.find("Player"), Some(child));
+    scene.insert_component(child, Health(10.)).unwrap();
+    let copy = scene.clone_entity(parent, true).unwrap();
+    let cloned = scene.children(copy).unwrap().next().unwrap();
+    assert_eq!(scene.name(cloned).unwrap(), Some("Player"));
+    assert_eq!(scene.roots().count(), 2);
+    scene.set_enabled(parent, false).unwrap();
+    assert!(scene.is_enabled(child).unwrap());
+    assert!(!scene.is_active(child).unwrap());
+    assert_eq!(scene.query::<Health>(), vec![cloned]);
+    let mut systems = lyoka::Systems::default();
+    systems.add(|scene, dt| {
+        for e in scene.query::<Health>() {
+            scene.component_mut::<Health>(e).unwrap().unwrap().0 += dt;
+        }
+    });
+    systems.add(|scene, _| {
+        for e in scene.query::<Health>() {
+            scene.component_mut::<Health>(e).unwrap().unwrap().0 *= 2.;
+        }
+    });
+    assert!(systems.update(&mut scene, f32::NAN).is_err());
+    systems.update(&mut scene, 0.5).unwrap();
+    assert_eq!(
+        scene.remove_component::<Health>(cloned).unwrap(),
+        Some(Health(21.))
+    );
+    assert_eq!(
+        scene.component::<Health>(child).unwrap(),
+        Some(&Health(10.))
+    );
+    assert!(scene.query::<Health>().is_empty());
+}

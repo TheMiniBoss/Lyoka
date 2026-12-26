@@ -151,6 +151,14 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
         let transform = parse(child).map_err(|e| (index, e))?;
         let id = name(child).map_err(|e| (index, e))?;
         let entity = scene.spawn();
+        scene
+            .set_name(entity, id)
+            .map_err(|e| (index, e.to_string()))?;
+        if matches!(child.arg("enabled"), Some(Value::Bool(false))) {
+            scene
+                .set_enabled(entity, false)
+                .map_err(|e| (index, e.to_string()))?;
+        }
         if names.insert(id, entity).is_some() {
             return Err((index, format!("duplicate name: {id}")));
         }
