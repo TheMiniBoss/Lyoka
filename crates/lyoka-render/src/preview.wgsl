@@ -118,7 +118,8 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
         let local=sample_map(obj.normal_map,v.uv)*2.-1.;
         n=normalize(t*local.x+b*local.y+n*local.z);
     }
-    let eye=normalize(frame.eye.xyz-v.world);
+    let parallel=frame.effects.w>0.;
+    let eye=select(normalize(frame.eye.xyz-v.world),-normalize(frame.inv_vp[2].xyz),parallel);
     let srgb=sample_map(obj.base_map,v.uv);
     let base=obj.base_metal.rgb*select(srgb/12.92,pow((srgb+0.055)/1.055,vec3f(2.4)),srgb>vec3f(0.04045));
     let orm=sample_map(obj.orm_map,v.uv);
@@ -140,7 +141,7 @@ fn shade(n:vec3f,v:vec3f,l:vec3f,base:vec3f,metal:f32,rough:f32)->vec3f {
     if frame.effects.z>0. {
         let scatter=pow(max(dot(-eye,frame.light.xyz),0.),12.);
         let haze=environment(-eye)+0.4*scatter*frame.radiance.rgb;
-        result=mix(result,haze,1.-exp(-frame.effects.z*distance(frame.eye.xyz,v.world)));
+        result=mix(result,haze,1.-exp(-frame.effects.z*select(distance(frame.eye.xyz,v.world),abs(dot(frame.eye.xyz-v.world,eye)),parallel)));
     }
     return vec4f(result,1.);
 }
@@ -154,7 +155,7 @@ fn mapped(pos:vec4f)->vec4f{
     let world=frame.inv_vp*clip;
     let px=textureLoad(hdr,vec2i(pos.xy),0);
     var c=px.rgb;
-    if px.a<1.{c+=environment(normalize(world.xyz/world.w-frame.eye.xyz))*(1.-px.a);}
+    if px.a<1.{c+=environment(select(normalize(world.xyz/world.w-frame.eye.xyz),normalize(frame.inv_vp[2].xyz),frame.effects.w>0.))*(1.-px.a);}
     if frame.effects.x>0. {
         var glow=vec3f(0);
         for(var i=0;i<16;i++){

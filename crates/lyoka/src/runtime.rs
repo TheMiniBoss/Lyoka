@@ -272,6 +272,12 @@ impl Playback {
                     }
                     camera = true;
                     frame.camera = world;
+                    frame.orthographic_height = node
+                        .arg("orthographicHeight")
+                        .and_then(Value::as_number)
+                        .map(|v| v as f32);
+                    frame.near_clip = number(node, "nearClip", frame.near_clip);
+                    frame.far_clip = number(node, "farClip", frame.far_clip);
                     if let Some(angle) = node.arg("fieldOfView").and_then(Value::as_number) {
                         frame.fov = (angle as f32).to_radians();
                     }

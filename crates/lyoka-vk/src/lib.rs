@@ -118,6 +118,16 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if component.name == "Camera" {
+        if view.arg("orthographicHeight").is_some() && view.arg("fieldOfView").is_some() {
+            return Err(format!("{id}: choose fieldOfView or orthographicHeight"));
+        }
+        if view.arg("nearClip").and_then(number).unwrap_or(0.05)
+            >= view.arg("farClip").and_then(number).unwrap_or(1000.)
+        {
+            return Err(format!("{id}: farClip must exceed nearClip"));
+        }
+    }
     let angles = view.arg("rotation").and_then(vector).unwrap_or(Vec3::ZERO);
     Ok(Transform {
         translation: view.arg("position").and_then(vector).unwrap_or(Vec3::ZERO),

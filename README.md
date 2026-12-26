@@ -134,6 +134,12 @@ from playback, including asset loading. Static inspection keeps the source.
 Animated groups may follow simulated bodies but cannot drive colliders
 or terrain.
 
+For a parallel view, use `Camera("Plan", position: [0, 0, 8], orthographicHeight: 6)`.
+Objects keep the same apparent size at every depth. `Frame::project` and
+`Frame::unproject` map between world positions and normalized viewport
+coordinates plus camera-space depth. `Frame::pick` returns the nearest
+surface inside the clip planes.
+
 Use `Frame::camera_ray` with normalized coordinates (top left at zero)
 and viewport aspect ratio. `Frame::raycast` tests both sides of the submitted
 triangles and returns the nearest surface of each intersected instance
@@ -193,7 +199,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" |
 | `lyoka.Sphere` | Unit diameter, optional `color` as "#RRGGBB" |
 | `lyoka.Plane` | Unit square in XZ facing +Y, optional `color` as "#RRGGBB" |
-| `lyoka.Camera` | `fieldOfView` in degrees, strictly between 0 and 180 |
+| `lyoka.Camera` | `fieldOfView` in degrees (0 to 180 exclusive) or `orthographicHeight` in meters. Optional `nearClip` and `farClip` default to 0.05 and 1000 meters |
 | `lyoka.DirectionalLight` | `intensity`, `shadows`, `color`, `temperature` in kelvin |
 | `lyoka.PointLight`, `lyoka.SpotLight`, `lyoka.AreaLight` | `range`, `intensity`, `color`, `temperature`. Spots accept `angle` and areas require `size` |
 | `lyoka.Environment` | `sky`, `hdr` (Radiance), `exposure`, `fog`, `bloom`, `vignette` |

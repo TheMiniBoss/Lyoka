@@ -51,6 +51,12 @@ pub struct Frame {
     pub camera: Mat4,
     /// Vertical field of view in radians.
     pub fov: f32,
+    /// Vertical span in meters for a parallel camera, or None for perspective.
+    pub orthographic_height: Option<f32>,
+    /// Near clipping depth.
+    pub near_clip: f32,
+    /// Far clipping depth.
+    pub far_clip: f32,
     /// World direction from the surface toward the light.
     pub toward_light: Vec3,
     /// Linear RGB strength.
@@ -84,6 +90,9 @@ impl Default for Frame {
         Self {
             camera: Mat4::from_translation(Vec3::Z * 4.),
             fov: 60_f32.to_radians(),
+            orthographic_height: None,
+            near_clip: 0.05,
+            far_clip: 1000.,
             toward_light: Vec3::new(-0.55, 0.8, 0.45),
             radiance: Vec3::ONE,
             shadows: false,
@@ -135,6 +144,17 @@ impl Frame {
             .sum::<usize>()
             + self.meshes.iter().map(|m| m.vertices.len()).sum::<usize>()
     }
+    fn validate_camera(&self) -> Result<(), String> {
+        if !(self.near_clip > 0. && self.far_clip > self.near_clip && self.far_clip.is_finite())
+            || self
+                .orthographic_height
+                .is_some_and(|h| !h.is_finite() || h <= 0.)
+        {
+            return Err("invalid camera depth range or orthographic height".into());
+        }
+        Ok(())
+    }
+
     fn buffers(&self, width: u32, height: u32) -> Result<(Vec<f32>, surface::Surfaces), String> {
         validate_size(width, height)?;
         if !(self.fov > 0. && self.fov < std::f32::consts::PI)
@@ -147,12 +167,28 @@ impl Frame {
             .toward_light
             .try_normalize()
             .ok_or("invalid light direction")?;
-        let vp = glam::camera::rh::proj::directx::perspective(
-            self.fov,
-            width as f32 / height as f32,
-            0.05,
-            1000.,
-        ) * inverse(self.camera)?;
+        let aspect = width as f32 / height as f32;
+        self.validate_camera()?;
+        let projection = if let Some(height) = self.orthographic_height {
+            let y = height * 0.5;
+            let x = y * aspect;
+            glam::camera::rh::proj::directx::orthographic(
+                -x,
+                x,
+                -y,
+                y,
+                self.near_clip,
+                self.far_clip,
+            )
+        } else {
+            glam::camera::rh::proj::directx::perspective(
+                self.fov,
+                aspect,
+                self.near_clip,
+                self.far_clip,
+            )
+        };
+        let vp = projection * inverse(self.camera)?;
         if !vp.is_finite() {
             return Err("invalid projection".into());
         }
@@ -164,7 +200,12 @@ impl Frame {
         let (ew, eh) = self.environment.as_ref().map_or((0, 0), |e| e.dimensions());
         frame.extend([width as f32, height as f32, ew as f32, eh as f32]);
         frame.extend(self.sky.extend(self.exposure).to_array());
-        frame.extend([self.bloom, self.vignette, self.fog, 0.]);
+        frame.extend([
+            self.bloom,
+            self.vignette,
+            self.fog,
+            u8::from(self.orthographic_height.is_some()) as f32,
+        ]);
         frame.extend(inverse(vp)?.to_cols_array());
         frame.extend(luma::far_projection(self, light).to_cols_array());
         if self.objects.is_empty() && self.meshes.is_empty() {
@@ -679,4 +720,16 @@ impl Renderer {
         writer.finish().map_err(|e| e.to_string())?;
         Ok(bytes)
     }
+}
+
+#[test]
+fn validate_preview_shader_without_device() {
+    use wgpu::naga::{
+        front::wgsl,
+        valid::{Capabilities, ValidationFlags, Validator},
+    };
+    let module = wgsl::parse_str(include_str!("preview.wgsl")).unwrap();
+    Validator::new(ValidationFlags::all(), Capabilities::empty())
+        .validate(&module)
+        .unwrap();
 }

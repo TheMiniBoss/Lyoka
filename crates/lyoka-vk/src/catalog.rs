@@ -148,7 +148,12 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Camera",
-        properties: &[("fieldOfView", Fov)],
+        properties: &[
+            ("fieldOfView", Fov),
+            ("orthographicHeight", Positive),
+            ("nearClip", Positive),
+            ("farClip", Positive),
+        ],
         required: &[],
     },
     Component {
