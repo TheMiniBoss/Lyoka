@@ -91,6 +91,9 @@ pub struct Node {
     pub declaration: ChildView,
     /// Node-to-world matrix, including simulation when requested.
     pub world: lyoka_core::Mat4,
+    pub(crate) objects: std::ops::Range<usize>,
+    pub(crate) meshes: std::ops::Range<usize>,
+    pub(crate) terrain: Option<usize>,
     pub(crate) local: lyoka_core::Transform,
     span: veka_lang::Span,
 }
@@ -181,12 +184,27 @@ fn evaluated(
         }
         result.push(Node {
             declaration: node.clone(),
+            objects: 0..0,
+            meshes: 0..0,
+            terrain: None,
             world,
             local,
             span: span(i),
         });
     }
     Ok(result)
+}
+
+impl Scene {
+    /// Resolve a geometry index from the paired sampled frame to its declaration.
+    pub fn owner(&self, geometry: lyoka_render::query::Geometry) -> Option<&Node> {
+        self.nodes.iter().find(|node| match geometry {
+            lyoka_render::query::Geometry::Object(i) => node.objects.contains(&i),
+            lyoka_render::query::Geometry::Mesh(i) => {
+                node.meshes.contains(&i) || node.terrain == Some(i)
+            }
+        })
+    }
 }
 
 impl Node {
@@ -196,6 +214,7 @@ impl Node {
             world,
             local,
             span,
+            ..
         } = self;
         let properties: Json = node
             .args

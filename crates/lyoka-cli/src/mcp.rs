@@ -11,7 +11,9 @@ fn tools() -> Json {
     let file = json!({"type":"object","properties":{"path":path},"required":["path"],"additionalProperties":false});
     let time = json!({"type":"number","minimum":0,"maximum":60,"default":0});
     let size = json!({"type":"integer","minimum":1,"maximum":4096});
+    let xyz = json!({"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3});
     json!([
+        {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
         {"name":"inspect_model","description":"Inspect a glTF or GLB under the project root.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}},
         {"name":"simulate_scene","description":"Sample simulation at time in seconds and return world transforms.","inputSchema":{"type":"object","properties":{"path":path,"time":time},"required":["path"],"additionalProperties":false}},
         {"name":"profile_scene","description":"Measure wall time including GPU readback, excluding PNG encoding.","inputSchema":{"type":"object","properties":{"path":path,"width":size,"height":size,"time":time,"iterations":{"type":"integer","minimum":1,"maximum":60,"default":5}},"required":["path"],"additionalProperties":false}},
@@ -195,7 +197,7 @@ impl Preview {
                     self.assets(root)?,
                 )?
             }
-            "render_scene" | "profile_scene" | "simulate_scene" => {
+            "render_scene" | "profile_scene" | "simulate_scene" | "raycast_scene" => {
                 let dimension = |key: &str, default: u32| match args.get(key) {
                     None => Ok(default),
                     Some(v) => v
@@ -220,6 +222,31 @@ impl Preview {
                 )?;
                 let load_ms = start.elapsed().as_secs_f64() * 1000.;
                 match tool {
+                    "raycast_scene" => {
+                        let vector = |key: &str| -> Result<lyoka_core::Vec3, String> {
+                            let v = args[key]
+                                .as_array()
+                                .filter(|v| v.len() == 3)
+                                .ok_or_else(|| format!("expected three numbers for {key}"))?;
+                            let n =
+                                |i: usize| v[i].as_f64().map(|n| n as f32).ok_or("expected number");
+                            Ok(lyoka_core::Vec3::new(n(0)?, n(1)?, n(2)?))
+                        };
+                        let distance = args
+                            .get("distance")
+                            .map_or(Ok(1000.), |n| n.as_f64().ok_or("invalid distance"))?
+                            as f32;
+                        let hits =
+                            frame.raycast(vector("origin")?, vector("direction")?, distance)?;
+                        let results=hits.iter().map(|hit|json!({
+                            "name":scene.owner(hit.geometry).and_then(|n|lyoka_vk::name(&n.declaration).ok()),
+                            "position":hit.position.to_array(),"normal":hit.normal.to_array(),"distance":hit.distance,"uv":hit.uv
+                        })).collect::<Vec<_>>();
+                        let bounds = frame
+                            .visual_bounds()
+                            .map(|b| json!({"min":b.min.to_array(),"max":b.max.to_array()}));
+                        json!({"time":time,"hits":results,"bounds":bounds})
+                    }
                     "simulate_scene" => {
                         let nodes=scene.nodes.iter().map(|n|json!({"name":lyoka_vk::name(&n.declaration).ok(),
                             "worldPosition":n.world.w_axis.truncate().to_array(),"worldMatrix":n.world.to_cols_array()})).collect::<Vec<_>>();

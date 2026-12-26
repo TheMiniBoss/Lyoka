@@ -110,6 +110,35 @@ Reparenting preserves local coordinates, so world coordinates may change.
 Pass `None` to detach. Removing a parent makes its direct children roots
 and keeps their subtrees intact. Cycles and foreign handles are rejected.
 
+## Spatial operations
+
+`Scene` converts positions, directions and surface normals between entity
+spaces. Pass `None` for the world. `set_position` uses the same convention.
+`look_at` aims local −Z at a world target. `reparent_preserving_world`
+returns an error without changing the hierarchy if the new local transform
+would require shear or an inverse of a singular matrix. `clone_entity`
+creates a detached copy, optionally with its descendants. Use
+`despawn_recursive` to remove a subtree.
+
+[Orbit.vk](examples/Orbit.vk) combines continuous spin with a reversible
+translation. An entity animates from its authored pose toward absolute
+targets in parent space. Angles are in degrees. Rotation takes the shortest
+quaternion path. Use `spin` in degrees per second for continuous turns.
+`delay` defaults to zero seconds and `duration` to one second per leg.
+`smooth` eases each leg, `autoreverses` adds a return leg and `looping`
+repeats the sequence. Spin runs independently after the delay. All flags
+default to false except `enabled`. A disabled group omits its descendants
+from playback, including asset loading. Static inspection keeps the source.
+Animated groups may follow simulated bodies but cannot drive colliders
+or terrain.
+
+Use `Frame::camera_ray` with normalized coordinates (top left at zero)
+and viewport aspect ratio. `Frame::raycast` tests both sides of the submitted
+triangles and returns the nearest surface of each intersected instance
+in distance order. `Scene::owner` on the paired runtime scene resolves
+the source node. `Frame::visual_bounds` includes off-screen geometry.
+CPU queries scan the triangles and are intended for occasional picks.
+
 ## Veka Editor
 
 Activate Lyoka for this project and restart Veka Editor to load the native
@@ -158,7 +187,7 @@ The Rust API uses radians. The initial local transform is the identity.
 
 | Declaration | Additional properties |
 | --- | --- |
-| `lyoka.Entity` | None |
+| `lyoka.Entity` | `enabled`, `moveTo`, `rotateTo`, `scaleTo`, `spin`, `duration`, `delay`, `looping`, `autoreverses`, `smooth` |
 | `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" |
 | `lyoka.Sphere` | Unit diameter, optional `color` as "#RRGGBB" |
 | `lyoka.Plane` | Unit square in XZ facing +Y, optional `color` as "#RRGGBB" |
@@ -248,6 +277,7 @@ relative path inside this directory. Scene files must be UTF-8 `.vk` files.
 | `get_scene_stats` | `{"path":"Primitives.vk"}` |
 | `render_scene` | `{"path":"Gallery.vk","width":1280,"height":720,"time":0.6}` |
 | `inspect_model` | `{"path":"Models/Vase.glb"}` |
+| `raycast_scene` | `{"path":"Orbit.vk","time":0,"origin":[2.4,-0.5,5],"direction":[0,0,-1],"distance":10}` |
 | `simulate_scene` | `{"path":"Valley.vk","time":1}` |
 | `profile_scene` | `{"path":"Valley.vk","iterations":12}` |
 

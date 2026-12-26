@@ -42,6 +42,28 @@ fn data(reply: &Value) -> Value {
 }
 
 #[test]
+fn raycast_animated_scene() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let ray =
+        |time| json!({"path":"Orbit.vk","time":time,"origin":[2.4,-0.5,5],"direction":[0,0,-1]});
+    let replies = rpc(
+        &root,
+        &[
+            tool(1, "raycast_scene", ray(0.)),
+            tool(2, "raycast_scene", ray(1.5)),
+            tool(
+                3,
+                "raycast_scene",
+                json!({"path":"Orbit.vk","origin":[0,0,0],"direction":[0,0,0]}),
+            ),
+        ],
+    );
+    assert_eq!(data(&replies[0])["hits"][0]["name"], "Planet");
+    assert_eq!(data(&replies[1])["hits"], json!([]));
+    assert_eq!(replies[2]["result"]["isError"], true);
+}
+
+#[test]
 fn cli_walks_views_and_containers() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("Two.vk");
@@ -118,7 +140,7 @@ fn mcp_lifecycle_catalog_and_inspection() {
     assert_eq!(replies.len(), 7);
     assert_eq!(replies[0]["id"], "start");
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "lyoka-mcp");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 11);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 12);
     assert!(
         data(&replies[2])
             .as_array()

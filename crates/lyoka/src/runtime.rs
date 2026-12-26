@@ -198,20 +198,35 @@ impl Playback {
                     .arg("parent")
                     .and_then(Value::as_str)
                     .ok_or("missing material parent")?;
-                if overrides.insert(target, &n.declaration).is_some() {
+                if overrides
+                    .insert(target.to_owned(), n.declaration.clone())
+                    .is_some()
+                {
                     return Err(format!("duplicate material on {target}"));
                 }
             }
         }
-        for entry in &scene.nodes {
+        let mut terrain_index = 0;
+        let mut tree_index = self.terrain_count;
+        for entry in &mut scene.nodes {
             let node = &entry.declaration;
             let world = entry.world;
             let shape = match node.name.as_str() {
-                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" | "lyoka.Landscape" => {
+                "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
+                    continue;
+                }
+                "lyoka.Landscape" => {
+                    entry.terrain = Some(terrain_index);
+                    terrain_index += 1;
+                    let trees = number(node, "vegetation", 0.) as usize;
+                    entry.meshes = tree_index..tree_index + trees;
+                    tree_index += trees;
                     continue;
                 }
                 "lyoka.Particles" => {
+                    let first = frame.objects.len();
                     crate::particles::emit(entry, time, &mut frame)?;
+                    entry.objects = first..frame.objects.len();
                     continue;
                 }
                 "lyoka.Environment" => {
@@ -243,10 +258,12 @@ impl Playback {
                     )?;
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {
-                            surface(mat, &mut mesh.material, assets, base)?;
+                            surface(&mat, &mut mesh.material, assets, base)?;
                         }
                     }
+                    let first = frame.meshes.len();
                     frame.meshes.extend(meshes);
+                    entry.meshes = first..frame.meshes.len();
                     continue;
                 }
                 "lyoka.Camera" => {
@@ -320,9 +337,10 @@ impl Playback {
                     color: color(node),
                     ..Default::default()
                 };
-                surface(mat, &mut material, assets, base)?;
+                surface(&mat, &mut material, assets, base)?;
                 frame.materials.insert(frame.objects.len(), material);
             }
+            entry.objects = frame.objects.len()..frame.objects.len() + 1;
             frame.objects.push(Object {
                 shape,
                 world,

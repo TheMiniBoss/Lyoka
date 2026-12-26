@@ -2,6 +2,7 @@
 mod batch;
 pub mod luma;
 mod mesh;
+pub mod query;
 mod surface;
 pub use lyoka_assets::{Material, Mesh};
 use lyoka_core::{Mat4, Vec3};
