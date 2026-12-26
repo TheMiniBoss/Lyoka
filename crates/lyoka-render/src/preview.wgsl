@@ -19,6 +19,8 @@ struct Object {
     occlusion_map: u32,
     occlusion_strength: f32,
     normal_scale: f32,
+    opacity: f32,
+    opacity_threshold: f32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> objects: array<Object>;
@@ -29,8 +31,19 @@ struct Light { pos:vec4f, energy:vec4f, axis:vec4f }
 @group(0) @binding(4) var<storage,read> lights:array<Light>;
 @group(0) @binding(5) var<storage,read> tiles:array<u32>;
 
-@vertex fn shadow_vs(@location(0) p:vec3f,@builtin(instance_index) id:u32)->@builtin(position) vec4f{
-    return frame.sun*objects[id].model*vec4f(p,1);
+struct ShadowVertex {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) id: u32,
+}
+@vertex fn shadow_vs(@location(0) p:vec3f,@location(2) uv:vec2f,@builtin(instance_index) id:u32)->ShadowVertex{
+    return ShadowVertex(frame.sun*objects[id].model*vec4f(p,1),uv,id);
+}
+@fragment fn shadow_fs(v:ShadowVertex) {
+    let obj=objects[v.id];
+    if obj.opacity_threshold>0. && sample_map(obj.base_map,v.uv).a*obj.opacity<obj.opacity_threshold {
+        discard;
+    }
 }
 
 fn cascade(c:vec4f, index:i32)->f32{
@@ -78,13 +91,13 @@ struct Vertex {
     return Vertex(frame.view_projection * world, world.xyz, normal.xyz, id, uv);
 }
 
-fn texel(offset:u32, size:vec2u, coord:vec2u)->vec3f {
+fn texel(offset:u32, size:vec2u, coord:vec2u)->vec4f {
     let c = coord % size;
-    return unpack4x8unorm(pixels[offset+2u+c.x+c.y*size.x]).rgb;
+    return unpack4x8unorm(pixels[offset+2u+c.x+c.y*size.x]);
 }
 
-fn sample_map(offset:u32, uv:vec2f)->vec3f {
-    if offset==0u {return vec3f(1);}
+fn sample_map(offset:u32, uv:vec2f)->vec4f {
+    if offset==0u {return vec4f(1);}
     let size = vec2u(pixels[offset],pixels[offset+1u]);
     let p=(fract(uv)+1.0)*vec2f(size)-0.5;
     let c=vec2u(p);
@@ -124,12 +137,14 @@ fn decode_srgb(srgb:vec3f)->vec3f {
     if obj.normal_map!=0u && obj.normal_scale!=0. && abs(det)>0.000000001 {
         let t=normalize((dx*v2.y-dy*u.y)/det);
         let b=normalize((dy*u.x-dx*v2.x)/det);
-        let local=sample_map(obj.normal_map,v.uv)*2.-1.;
+        let local=sample_map(obj.normal_map,v.uv).rgb*2.-1.;
         n=normalize((t*local.x+b*local.y)*obj.normal_scale+n*local.z);
     }
     let parallel=frame.effects.w>0.;
     let eye=select(normalize(frame.eye.xyz-v.world),-normalize(frame.inv_vp[2].xyz),parallel);
-    let base=obj.base_metal.rgb*decode_srgb(sample_map(obj.base_map,v.uv));
+    let albedo=sample_map(obj.base_map,v.uv);
+    if albedo.a*obj.opacity<obj.opacity_threshold { discard; }
+    let base=obj.base_metal.rgb*decode_srgb(albedo.rgb);
     var result=base;
     if obj.emission_unlit.w==0. {
         let ao=mix(1.,sample_map(obj.occlusion_map,v.uv).r,obj.occlusion_strength);
@@ -149,7 +164,7 @@ fn decode_srgb(srgb:vec3f)->vec3f {
             if light.energy.w>=0. {power*=smoothstep(light.energy.w,mix(light.energy.w,1.,0.2),dot(-l,light.axis.xyz));}
             result+=shade(n,eye,l,base,metal,rough)*light.energy.rgb*power;
         }
-        result+=obj.emission_unlit.rgb*decode_srgb(sample_map(obj.emissive_map,v.uv));
+        result+=obj.emission_unlit.rgb*decode_srgb(sample_map(obj.emissive_map,v.uv).rgb);
     }
     if frame.effects.z>0. {
         let scatter=pow(max(dot(-eye,frame.light.xyz),0.),12.);

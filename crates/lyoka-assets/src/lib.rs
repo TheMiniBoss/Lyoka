@@ -19,6 +19,10 @@ pub type Vertex = [f32; 8];
 /// Metallic-roughness surface parameters in linear color space.
 #[derive(Clone)]
 pub struct Material {
+    /// Linear multiplier for base texture alpha.
+    pub opacity: f32,
+    /// Discard samples below this value. Zero keeps all samples.
+    pub opacity_threshold: f32,
     /// Linear base color multiplier.
     pub color: Vec3,
     /// Metal fraction.
@@ -49,6 +53,8 @@ pub struct Material {
 impl Default for Material {
     fn default() -> Self {
         Self {
+            opacity: 1.,
+            opacity_threshold: 0.,
             color: Vec3::ONE,
             metallic: 0.,
             roughness: 0.55,

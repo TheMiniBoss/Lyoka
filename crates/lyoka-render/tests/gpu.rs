@@ -97,3 +97,44 @@ fn surface_lighting_modes() {
     scene.radiance = Vec3::ONE;
     assert!(pixel(&scene)[0] > 0);
 }
+
+#[test]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
+fn cutout_reveals_the_next_surface_without_writing_depth() {
+    use lyoka_render::Material;
+    let renderer = Renderer::new().unwrap();
+    let mut scene = Frame {
+        shadows: true,
+        ..Default::default()
+    };
+    for (i, color) in [Vec3::X, Vec3::Y].into_iter().enumerate() {
+        scene.objects.push(Object {
+            shape: Primitive::Cube,
+            world: Mat4::from_translation(Vec3::NEG_Z * (i as f32 * 1.5)),
+            color,
+        });
+        scene.materials.insert(
+            i,
+            Material {
+                unlit: true,
+                color,
+                ..Default::default()
+            },
+        );
+    }
+    let tex = lyoka_assets::RgbaImage::from_raw(1, 1, vec![255, 255, 255, 64]).unwrap();
+    scene.materials.get_mut(&0).unwrap().albedo = Some(tex.into());
+    for (threshold, red) in [(0., true), (0.5, false), (0.24, true)] {
+        scene.materials.get_mut(&0).unwrap().opacity_threshold = threshold;
+        let pixels = renderer.rgba(&scene, 65, 65).unwrap();
+        let i = (32 * 65 + 32) * 4;
+        assert!(if red {
+            pixels[i] > pixels[i + 1]
+        } else {
+            pixels[i + 1] > pixels[i]
+        });
+    }
+}

@@ -103,12 +103,17 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
                 return Err("only triangle lists are supported".into());
             }
             let surface = primitive.material();
-            if surface.alpha_mode() != gltf::material::AlphaMode::Opaque {
-                return Err("only opaque materials are supported".into());
-            }
+            use gltf::material::AlphaMode;
+            let opacity_threshold = match surface.alpha_mode() {
+                AlphaMode::Opaque => 0.,
+                AlphaMode::Mask => surface.alpha_cutoff().unwrap_or(0.5),
+                AlphaMode::Blend => return Err("glTF BLEND requires translucent rendering".into()),
+            };
             let pbr = surface.pbr_metallic_roughness();
-            let [r, g, b, _] = pbr.base_color_factor();
+            let [r, g, b, opacity] = pbr.base_color_factor();
             let material = Material {
+                opacity,
+                opacity_threshold,
                 color: Vec3::new(r, g, b),
                 metallic: pbr.metallic_factor(),
                 roughness: pbr.roughness_factor(),
