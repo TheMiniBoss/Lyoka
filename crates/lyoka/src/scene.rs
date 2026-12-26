@@ -91,7 +91,7 @@ pub struct Node {
     pub declaration: ChildView,
     /// Node-to-world matrix, including simulation when requested.
     pub world: lyoka_core::Mat4,
-    local: lyoka_core::Transform,
+    pub(crate) local: lyoka_core::Transform,
     span: veka_lang::Span,
 }
 

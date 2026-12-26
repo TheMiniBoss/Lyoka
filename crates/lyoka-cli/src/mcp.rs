@@ -49,6 +49,10 @@ fn describe(name: &str) -> Result<Json, String> {
         let description = match kind {
             Kind::Text => "Nonempty text",
             Kind::Flag => "Boolean",
+            Kind::Vector if *key=="spin" => "[x,y,z] degrees per second",
+            Kind::Vector if *key=="rotateTo" => "Target rotation in degrees",
+            Kind::Vector if *key=="moveTo" => "Target position in parent space",
+            Kind::Vector if *key=="scaleTo" => "Target scale factors",
             Kind::Vector if *key=="position" => "[x,y,z] in meters",
             Kind::Vector if *key=="rotation" => "[x,y,z] in degrees, fixed axes in XYZ order",
             Kind::Vector => "Three scale factors",

@@ -156,6 +156,7 @@ impl Playback {
         assets: &mut Assets,
         time: f32,
     ) -> Result<(Frame, scene::Scene), String> {
+        crate::timeline::filter_enabled(&mut scene)?;
         let mut frame = Frame::default();
         let paths = scene
             .nodes
@@ -185,6 +186,7 @@ impl Playback {
             time,
             &frame.meshes[..self.terrain_count],
         )?;
+        crate::timeline::sample(&mut scene, time)?;
         let mut camera = false;
         let mut light = false;
         let mut environment = false;

@@ -1,0 +1,18 @@
+use lyoka
+
+view Orbit {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 3, 8], rotation: [-20, 0, 0], fieldOfView: 46)
+        Environment("Night", sky: "#10192C", bloom: 0.25)
+        DirectionalLight("Key", rotation: [-40, 30, 0], intensity: 62000)
+        Sphere("Core", scale: [2, 2, 2], color: "#FFB061")
+        Entity("Orbit", spin: [0, 60, 0]) {
+            Entity("Lift", position: [2.4, -0.5, 0], moveTo: [2.4, 0.5, 0], duration: 1.5, looping: true, autoreverses: true, smooth: true) {
+                Sphere("Planet", color: "#36BEE8")
+                Entity("Satellite", spin: [0, 0, 180]) {
+                    Cube("Moon", position: [0.85, 0, 0], scale: [0.2, 0.2, 0.2], color: "#FFF3DD")
+                }
+            }
+        }
+    }
+}
