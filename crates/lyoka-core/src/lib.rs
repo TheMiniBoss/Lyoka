@@ -6,7 +6,9 @@ use bevy_ecs::{
 };
 
 mod components;
+mod events;
 pub use components::Systems;
+pub use events::{EVENT_CAPACITY, EventBatch, SceneEvent, Subscription};
 mod spatial;
 mod transform;
 pub use glam::{Mat4, Quat, Vec3};
@@ -47,6 +49,7 @@ pub struct Entity {
 #[derive(Default)]
 pub struct Scene {
     world: World,
+    journal: events::Journal,
 }
 
 impl Scene {
@@ -57,10 +60,16 @@ impl Scene {
 
     /// Adds a root entity with an identity transform.
     pub fn spawn(&mut self) -> Entity {
-        Entity {
+        self.spawn_from(None)
+    }
+
+    fn spawn_from(&mut self, source: Option<Entity>) -> Entity {
+        let entity = Entity {
             scene: self.world.id(),
             id: self.world.spawn(Transform::IDENTITY).id(),
-        }
+        };
+        self.journal.push(SceneEvent::Added(entity, source));
+        entity
     }
 
     /// Returns whether this entity is alive in this scene.
@@ -125,6 +134,7 @@ impl Scene {
         } else {
             self.world.entity_mut(entity.id).remove::<ChildOf>();
         }
+        self.journal.push(SceneEvent::ParentChanged(entity, parent));
         Ok(())
     }
 
@@ -147,7 +157,10 @@ impl Scene {
         if !transform.is_valid() {
             return Err(SceneError::InvalidTransform);
         }
-        self.world.entity_mut(entity.id).insert(transform);
+        if self.local_transform(entity)? != transform {
+            self.world.entity_mut(entity.id).insert(transform);
+            self.journal.push(SceneEvent::TransformChanged(entity));
+        }
         Ok(())
     }
 
@@ -172,7 +185,9 @@ impl Scene {
         let children: Vec<_> = children.collect();
         for child in children {
             self.world.entity_mut(child.id).remove::<ChildOf>();
+            self.journal.push(SceneEvent::ParentChanged(child, None));
         }
+        self.journal.push(SceneEvent::Removed(entity));
         self.world.despawn(entity.id)
     }
 }

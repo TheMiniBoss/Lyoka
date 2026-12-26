@@ -76,6 +76,100 @@ fn rotation(v: Vec3) -> Quat {
     .normalize()
 }
 
+/// Transition of a declarative Entity animation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationTransition {
+    /// Delay elapsed and motion started.
+    Started,
+    /// Number of complete cycles crossed since the last sample, capped at u64::MAX.
+    Looped(u64),
+    /// A finite move, rotation or scale reached the end of its final leg.
+    Completed,
+}
+
+/// Event for one entity. Continuous spin only sends a start event.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnimationEvent<'a> {
+    /// Authored entity name.
+    pub entity: &'a str,
+    /// Transition time in seconds. A loop batch reports its latest boundary.
+    pub time: f64,
+    /// Change in playback.
+    pub transition: AnimationTransition,
+}
+
+impl Scene {
+    /// Collect authored transform transitions in (since, time], or [0, time] for None.
+    /// Use the scene returned by Playback::sample to omit disabled subtrees.
+    /// A backwards seek produces no events. Pass its new time as the next cursor.
+    pub fn animation_events(
+        &self,
+        since: Option<f32>,
+        time: f32,
+    ) -> Result<Vec<AnimationEvent<'_>>, String> {
+        if !(0. ..=60.).contains(&time) || since.is_some_and(|s| !(0. ..=60.).contains(&s)) {
+            return Err("animation times must be between 0 and 60 seconds".into());
+        }
+        let mut events = Vec::new();
+        if since.is_some_and(|s| s >= time) {
+            return Ok(events);
+        }
+        for node in &self.nodes {
+            let d = &node.declaration;
+            if !animated(d) {
+                continue;
+            }
+            let delay = number(d, "delay", 0.);
+            if time < delay {
+                continue;
+            }
+            let entity = name(d)?;
+            if since.is_none_or(|s| s < delay) {
+                events.push(AnimationEvent {
+                    entity,
+                    time: f64::from(delay),
+                    transition: AnimationTransition::Started,
+                });
+            }
+            if !["moveTo", "rotateTo", "scaleTo"]
+                .iter()
+                .any(|key| d.arg(key).is_some())
+            {
+                continue;
+            }
+            let period = period(d);
+            let cycle = f64::from(number(d, "duration", 1.)) * period;
+            let cycles = |t: f32| (f64::from((t - delay).max(0.)) / cycle).floor();
+            let previous = since.map_or(0., cycles);
+            let current = cycles(time);
+            if current <= previous {
+                continue;
+            }
+            let (transition, boundary) = if flag(d, "looping") {
+                (
+                    AnimationTransition::Looped((current - previous) as u64),
+                    current,
+                )
+            } else if previous == 0. {
+                (AnimationTransition::Completed, 1.)
+            } else {
+                continue;
+            };
+            events.push(AnimationEvent {
+                entity,
+                time: f64::from(delay) + boundary * cycle,
+                transition,
+            });
+        }
+        events.sort_by(|a, b| a.time.total_cmp(&b.time));
+        Ok(events)
+    }
+}
+
+fn period(d: &ChildView) -> f64 {
+    if flag(d, "autoreverses") { 2. } else { 1. }
+}
+
 pub(crate) fn sample(scene: &mut Scene, time: f32) -> Result<(), String> {
     if !scene.nodes.iter().any(|n| animated(&n.declaration)) {
         return Ok(());
@@ -100,7 +194,7 @@ pub(crate) fn sample(scene: &mut Scene, time: f32) -> Result<(), String> {
         if animate {
             let elapsed = (time - number(d, "delay", 0.)).max(0.);
             let progress = f64::from(elapsed) / f64::from(number(d, "duration", 1.));
-            let period = if flag(d, "autoreverses") { 2. } else { 1. };
+            let period = period(d);
             let phase = if flag(d, "looping") {
                 progress % period
             } else {

@@ -1,5 +1,7 @@
+use crate::SceneEvent;
 use crate::{Entity, Scene, SceneError, Transform};
 use bevy_ecs::component::Component;
+use std::any::TypeId;
 
 // Wrap application data to isolate it from the engine's transform and hierarchy.
 #[derive(Component, Clone)]
@@ -17,7 +19,13 @@ impl Scene {
         value: T,
     ) -> Result<(), SceneError> {
         self.check(entity)?;
+        let existed = self.world.get::<Custom<T>>(entity.id).is_some();
         self.world.entity_mut(entity.id).insert(Custom(value));
+        self.journal.push(if existed {
+            SceneEvent::ComponentChanged(entity, TypeId::of::<T>())
+        } else {
+            SceneEvent::ComponentAdded(entity, TypeId::of::<T>())
+        });
         Ok(())
     }
 
@@ -36,10 +44,12 @@ impl Scene {
         entity: Entity,
     ) -> Result<Option<&mut T>, SceneError> {
         self.check(entity)?;
-        Ok(self
-            .world
-            .get_mut::<Custom<T>>(entity.id)
-            .map(|v| &mut v.into_inner().0))
+        let Some(value) = self.world.get_mut::<Custom<T>>(entity.id) else {
+            return Ok(None);
+        };
+        self.journal
+            .push(SceneEvent::ComponentChanged(entity, TypeId::of::<T>()));
+        Ok(Some(&mut value.into_inner().0))
     }
 
     /// Take an application component, returning None if it was absent.
@@ -48,11 +58,12 @@ impl Scene {
         entity: Entity,
     ) -> Result<Option<T>, SceneError> {
         self.check(entity)?;
-        Ok(self
-            .world
-            .entity_mut(entity.id)
-            .take::<Custom<T>>()
-            .map(|v| v.0))
+        let removed = self.world.entity_mut(entity.id).take::<Custom<T>>();
+        if removed.is_some() {
+            self.journal
+                .push(SceneEvent::ComponentRemoved(entity, TypeId::of::<T>()));
+        }
+        Ok(removed.map(|v| v.0))
     }
 
     /// Snapshot matching active handles so systems can mutate the scene while iterating.
@@ -71,7 +82,11 @@ impl Scene {
     /// Assign a label. Labels do not replace handles and may be shared by clones.
     pub fn set_name(&mut self, entity: Entity, name: impl Into<String>) -> Result<(), SceneError> {
         self.check(entity)?;
-        self.world.entity_mut(entity.id).insert(Label(name.into()));
+        let name = name.into();
+        if self.name(entity)? != Some(name.as_str()) {
+            self.world.entity_mut(entity.id).insert(Label(name));
+            self.journal.push(SceneEvent::Renamed(entity));
+        }
         Ok(())
     }
 
@@ -98,6 +113,11 @@ impl Scene {
     /// Enable or disable a subtree without changing the local flags of its descendants.
     pub fn set_enabled(&mut self, entity: Entity, enabled: bool) -> Result<(), SceneError> {
         self.check(entity)?;
+        if enabled == self.is_enabled(entity)? {
+            return Ok(());
+        }
+        self.journal
+            .push(SceneEvent::EnabledChanged(entity, enabled));
         let mut entry = self.world.entity_mut(entity.id);
         if enabled {
             entry.remove::<Inactive>();
@@ -158,6 +178,7 @@ impl Systems {
         for update in &mut self.updates {
             update(scene, seconds);
         }
+        scene.journal.push(SceneEvent::Update(seconds));
         Ok(())
     }
 }

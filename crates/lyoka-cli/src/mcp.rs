@@ -15,7 +15,7 @@ fn tools() -> Json {
     json!([
         {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
         {"name":"inspect_model","description":"Inspect a glTF or GLB under the project root.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}},
-        {"name":"simulate_scene","description":"Sample simulation at time in seconds and return world transforms.","inputSchema":{"type":"object","properties":{"path":path,"time":time},"required":["path"],"additionalProperties":false}},
+        {"name":"simulate_scene","description":"Sample transforms and animation transitions through time in seconds. Optional since excludes earlier events and the lower boundary.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"since":{"type":"number","minimum":0,"maximum":60}},"required":["path"],"additionalProperties":false}},
         {"name":"profile_scene","description":"Measure wall time including GPU readback, excluding PNG encoding.","inputSchema":{"type":"object","properties":{"path":path,"width":size,"height":size,"time":time,"iterations":{"type":"integer","minimum":1,"maximum":60,"default":5}},"required":["path"],"additionalProperties":false}},
         {"name":"get_gpu_info","description":"Identify the device and backend used by this server for previews.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
         {"name":"get_scene_stats","description":"Count declarations, submitted primitive vertices and triangles, and estimated draw calls without using a GPU.","inputSchema":file},
@@ -250,7 +250,20 @@ impl Preview {
                     "simulate_scene" => {
                         let nodes=scene.nodes.iter().map(|n|json!({"name":lyoka_vk::name(&n.declaration).ok(),
                             "worldPosition":n.world.w_axis.truncate().to_array(),"worldMatrix":n.world.to_cols_array()})).collect::<Vec<_>>();
-                        json!({"time":time,"nodes":nodes,"instances":frame.objects.len()+frame.meshes.len()})
+                        let since = args
+                            .get("since")
+                            .map(|v| v.as_f64().map(|n| n as f32).ok_or("invalid since"))
+                            .transpose()?;
+                        let events=scene.animation_events(since,time)?.into_iter().map(|event|{
+                            use lyoka::AnimationTransition::*;
+                            let (kind,count)=match event.transition {
+                                Started=>("started",1),
+                                Looped(n)=>("looped",n),
+                                Completed=>("completed",1),
+                            };
+                            json!({"name":event.entity,"time":event.time,"kind":kind,"count":count})
+                        }).collect::<Vec<_>>();
+                        json!({"time":time,"nodes":nodes,"animationEvents":events,"instances":frame.objects.len()+frame.meshes.len()})
                     }
                     "profile_scene" => crate::profile::measure(
                         self.device()?,
