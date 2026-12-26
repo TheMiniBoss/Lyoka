@@ -42,7 +42,8 @@
             doc: "A glTF model from a file.",
             unlabeled: { name: "text" },
             params: {
-                source: "text", animation: "text", speed: "0 or more", parent: "text",
+                source: "text", animation: "text", speed: "0 or more",
+                blendShapeWeights: "one number per morph target", parent: "text",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },

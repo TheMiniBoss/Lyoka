@@ -276,10 +276,19 @@ impl Playback {
                         .arg("source")
                         .and_then(Value::as_str)
                         .ok_or("missing model source")?;
-                    let mut meshes = assets.model(base, path)?.sample(
+                    let weights = match node.arg("blendShapeWeights") {
+                        Some(Value::List(list)) => Some(
+                            list.iter()
+                                .map(|v| v.as_number().unwrap() as f32)
+                                .collect::<Vec<_>>(),
+                        ),
+                        _ => None,
+                    };
+                    let mut meshes = assets.model(base, path)?.sample_with_weights(
                         world,
                         node.arg("animation").and_then(Value::as_str),
                         time * number(node, "speed", 1.),
+                        weights.as_deref(),
                     )?;
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {

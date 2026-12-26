@@ -1,0 +1,18 @@
+use lyoka
+
+view BlendShapes {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 8], orthographicHeight: 5)
+        Environment("Studio", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000, shadows: true)
+        Entity("Turn", position: [-1.8, 0, 0], spin: [0, 45, 0]) {
+            Model("Animated", source: "Models/Gem.gltf", animation: "Pulse") {
+                Material("Turquoise", color: "#23CFCA", metallic: 0.3)
+            }
+        }
+        Model("Pose", position: [1.8, 0, 0], source: "Models/Gem.gltf", blendShapeWeights: [0.5, 0.25]) {
+            Material("Amber", color: "#FFAA42", metallic: 0.3)
+        }
+        Plane("Stage", position: [0, -2.05, 0], scale: [12, 1, 8], color: "#273452")
+    }
+}

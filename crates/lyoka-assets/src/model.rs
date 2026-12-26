@@ -10,6 +10,7 @@ pub struct Model {
 }
 pub(crate) struct Part {
     pub node: usize,
+    pub shapes: Option<crate::morph::Shapes>,
     pub mesh: Mesh,
     pub weights: Vec<([u16; 4], [f32; 4])>,
 }
@@ -89,6 +90,8 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
     let mut seen = vec![false; document.nodes().len()];
     let mut order = Vec::new();
     let mut parts = Vec::new();
+    // Bound decoded displacement vectors across primitives and repeated nodes.
+    let mut morph_budget = 12_000_000usize;
     while let Some((node, parent, base)) = stack.pop() {
         let id = node.index();
         if std::mem::replace(&mut seen[id], true) {
@@ -98,7 +101,17 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
         let world = base * Mat4::from_cols_array_2d(&node.transform().matrix());
         stack.extend(node.children().map(|n| (n, Some(id), world)));
         let Some(mesh) = node.mesh() else { continue };
+        let mut target_count = None;
         for primitive in mesh.primitives() {
+            let count = primitive.morph_targets().len();
+            if *target_count.get_or_insert(count) != count
+                || [node.weights(), mesh.weights()]
+                    .into_iter()
+                    .flatten()
+                    .any(|w| w.len() != count || w.iter().any(|v| !v.is_finite()))
+            {
+                return Err("inconsistent morph target count or weights".into());
+            }
             if primitive.mode() != Mode::Triangles {
                 return Err("only triangle lists are supported".into());
             }
@@ -205,10 +218,29 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
                     }
                 }
             }
+            let mut vertices: Arc<[Vertex]> = vertices.into();
+            let shapes = if count == 0 {
+                None
+            } else {
+                let shapes = crate::morph::Shapes::read(
+                    &primitive,
+                    &buffers,
+                    vertices.clone(),
+                    indices,
+                    positions.len(),
+                    normals.is_none(),
+                    &mut morph_budget,
+                )?;
+                if let Some(defaults) = node.weights().or_else(|| mesh.weights()) {
+                    vertices = shapes.apply(defaults)?;
+                }
+                Some(shapes)
+            };
             parts.push(Part {
                 node: id,
+                shapes,
                 mesh: Mesh {
-                    vertices: vertices.into(),
+                    vertices,
                     world,
                     material,
                 },
