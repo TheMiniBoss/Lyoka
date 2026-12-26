@@ -32,6 +32,9 @@ fn primitive(name: &str) -> Option<Primitive> {
         "lyoka.Cube" => Some(Primitive::Cube),
         "lyoka.Plane" => Some(Primitive::Plane),
         "lyoka.Sphere" => Some(Primitive::Sphere),
+        "lyoka.Cylinder" => Some(Primitive::Cylinder),
+        "lyoka.Cone" => Some(Primitive::Cone),
+        "lyoka.Capsule3D" => Some(Primitive::Capsule),
         _ => None,
     }
 }
@@ -445,6 +448,18 @@ mod tests {
                 .color
                 .abs_diff_eq(Vec3::new(1., 0.21586, 0.), 0.00001)
         );
+    }
+
+    #[test]
+    fn round_example_uses_rendered_profiles_for_picking() {
+        let scene = frame(include_str!("../../../examples/Round.vk")).unwrap();
+        assert_eq!(scene.draw_count(), 4);
+        for (x, radius) in [(-1.4, 0.5), (0., 0.25), (1.4, 0.25)] {
+            let hits = scene
+                .raycast(Vec3::new(x, 0., 2.), Vec3::NEG_Z, 3.)
+                .unwrap();
+            assert!((hits[0].distance - (2. - radius)).abs() < 0.001);
+        }
     }
 
     #[test]

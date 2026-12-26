@@ -5,6 +5,18 @@ The Rust API, Veka declarations and MCP are distinct interfaces. Entries describ
 source branches. Check the version bundled in Veka before relying on them.
 The map groups features by use case and does not claim complete API coverage.
 
+## Generating geometry
+
+[Round.vk](../examples/Round.vk) uses shared Y-axis meshes. For the equivalent
+of RealityKit’s [cylinder](https://developer.apple.com/documentation/realitykit/meshresource/generatecylinder%28height%3Aradius%3A%29)
+and [cone](https://developer.apple.com/documentation/realitykit/meshresource/generatecone%28height%3Aradius%3A%29)
+with radius r and height h, use scale [2r, h, 2r]. The renderer and ray queries
+use 96 sides. Rapier uses analytic colliders. Capsule3D has a fixed 2:1 ratio
+of total height to diameter for physics. Nonuniform visual scaling also
+stretches its end caps. All three support color and Material children.
+
+## Coverage
+
 | Area | Available in Lyoka or in review | Remaining work |
 | --- | --- | --- |
 | Scene management | Entity hierarchy, transforms, cloning, names, active state, typed components and ordered systems in Rust (#8) | Component change events, subscriptions, action dispatch, persistence |
@@ -13,6 +25,7 @@ The map groups features by use case and does not claim complete API coverage.
 | Animation | glTF transform clips, absolute-time group animation, playback and seeking (#8) | Timelines with multiple tracks, blending, playback controllers and completion events |
 | Models | glTF and GLB, opaque meshes, primitives, CPU skinning | Additional primitives, editable geometry, morphs, subdivision, USD interchange |
 | Materials | PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Transparency, custom shaders, video and image surfaces |
+| Mesh generation | Cube, sphere, plane, cylinder, cone, capsule | Rounded boxes, extruded text |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
 | Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field and stereo |
 | Effects | Terrain, instancing, particles, tone mapping, bloom, fog, vignette, MSAA. Particle cones and bursts in #7 | Particle trails, sprite rendering, collision response, extensible postprocessing |

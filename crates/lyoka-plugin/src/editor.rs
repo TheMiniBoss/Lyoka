@@ -60,6 +60,7 @@ fn symbol(component: &str) -> &'static str {
         "Material" => "paintpalette",
         "Particles" => "sparkles",
         "Sphere" => "circle",
+        "Cylinder" | "Cone" | "Capsule3D" => "circle",
         "Plane" => "square",
         _ => "cube",
     }

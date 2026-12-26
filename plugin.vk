@@ -12,7 +12,7 @@
         windows: "bin/veka_plugin_lyoka.dll",
         macos: "bin/libveka_plugin_lyoka.dylib",
     },
-    views: ["Scene", "Entity", "Camera", "Model", "Material", "Cube", "Sphere", "Plane",
+    views: ["Scene", "Entity", "Camera", "Model", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
             "Landscape", "RigidBody", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
@@ -67,6 +67,30 @@
         },
         Sphere: {
             doc: "A sphere, one unit wide.",
+            unlabeled: { name: "text" },
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Cylinder: {
+            doc: "A closed Y cylinder, one unit wide and high.",
+            unlabeled: { name: "text" },
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Cone: {
+            doc: "A closed cone with tip up, one unit wide and high.",
+            unlabeled: { name: "text" },
+            params: {
+                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                scale: "[x, y, z]",
+            },
+        },
+        Capsule3D: {
+            doc: "A Y capsule, one unit high and half a unit wide.",
             unlabeled: { name: "text" },
             params: {
                 color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",

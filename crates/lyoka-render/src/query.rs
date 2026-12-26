@@ -1,7 +1,7 @@
 //! CPU queries on the same triangles used by the renderer.
 use crate::{Frame, Mat4, Vec3, mesh};
 use lyoka_assets::Vertex;
-use std::ops::Range;
+
 use std::sync::OnceLock;
 
 /// Geometry index in a sampled frame.
@@ -59,7 +59,7 @@ impl Bounds {
     }
 }
 
-type Primitives = (Vec<Vertex>, [Range<u32>; 3]);
+type Primitives = (Vec<Vertex>, crate::mesh::DrawRanges);
 static PRIMITIVES: OnceLock<Primitives> = OnceLock::new();
 
 impl Frame {

@@ -6,7 +6,7 @@ pub mod query;
 mod surface;
 pub use lyoka_assets::{Material, Mesh};
 use lyoka_core::{Mat4, Vec3};
-use std::ops::Range;
+
 use wgpu::{self as w, util::DeviceExt};
 
 const HDR: w::TextureFormat = w::TextureFormat::Rgba16Float;
@@ -23,7 +23,7 @@ pub fn validate_size(width: u32, height: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// Centered unit primitives. Discriminants match preview.wgsl.
+/// Centered primitives. Discriminants index the shared geometry ranges.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Primitive {
     /// Unit side length.
@@ -32,6 +32,12 @@ pub enum Primitive {
     Sphere = 1,
     /// Unit square in the XZ plane with an upward normal.
     Plane = 2,
+    /// Closed Y cylinder of unit height and diameter.
+    Cylinder = 3,
+    /// Closed cone of unit height and base diameter with its tip at +Y.
+    Cone = 4,
+    /// Y capsule of unit total height and diameter 0.5.
+    Capsule = 5,
 }
 
 /// A single draw in world space.
@@ -130,7 +136,7 @@ impl Frame {
             .map(|m| m.vertices.as_ptr())
             .collect::<std::collections::HashSet<_>>();
         meshes.len()
-            + [Primitive::Cube, Primitive::Plane, Primitive::Sphere]
+            + Primitive::ALL
                 .into_iter()
                 .filter(|s| self.objects.iter().any(|o| o.shape == *s))
                 .count()
@@ -224,7 +230,7 @@ pub struct Renderer {
     post: w::RenderPipeline,
     native_post: w::RenderPipeline,
     vertices: w::Buffer,
-    ranges: [Range<u32>; 3],
+    ranges: crate::mesh::DrawRanges,
     adapter: String,
     info: w::AdapterInfo,
     uploaded: std::sync::Mutex<std::collections::HashMap<usize, UploadedMesh>>,
