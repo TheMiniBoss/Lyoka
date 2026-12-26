@@ -364,7 +364,10 @@ fn test_panels(project: &Path) {
         }
     }
 }
-"#,
+"#.replace(
+    r#"lyoka.Cube("#,
+    r#"lyoka.Model(\"Gem\", source: \"Gem.gltf\", animation: \"Pulse\")\n        lyoka.Cube("#,
+),
     )
     .unwrap();
     let program = App::new().window_vk_program(WindowDesc::new("PanelTest"), path, "PanelTest");
@@ -405,6 +408,24 @@ fn test_panels(project: &Path) {
     });
     surface.frame();
     surface.frame();
+    let gem = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "Gem")
+        .expect("animated model")
+        .0
+        .center();
+    click(&mut surface, gem);
+    for (index, expected) in ["looping: false", "autoreverses: true"]
+        .into_iter()
+        .enumerate()
+    {
+        let toggles = surface.rects_of("Toggle");
+        assert_eq!(toggles.len(), 2, "{:?}", surface.texts());
+        click(&mut surface, toggles[index].center());
+        assert!(shows(&surface, expected), "{:?}", surface.texts());
+    }
     // One step undoes it, and the switch follows the source without editing it again.
     assert!(!shows(&surface, "autoplay: true"), "{:?}", surface.texts());
     let row = surface

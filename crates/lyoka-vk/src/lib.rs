@@ -121,6 +121,14 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if component.name == "Model"
+        && view.arg("animation").is_none()
+        && ["looping", "autoreverses", "delay", "timeOffset"]
+            .iter()
+            .any(|k| view.arg(k).is_some())
+    {
+        return Err(format!("{id}: clip controls require animation"));
+    }
     if component.name == "Camera" {
         if view.arg("orthographicHeight").is_some() && view.arg("fieldOfView").is_some() {
             return Err(format!("{id}: choose fieldOfView or orthographicHeight"));

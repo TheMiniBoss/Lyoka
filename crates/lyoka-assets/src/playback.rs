@@ -1,0 +1,219 @@
+//! Clip-local playback. Each controller has its own cursor and never edits the asset.
+use crate::{Mesh, Model, Result};
+use glam::Mat4;
+
+/// How to traverse the keyframes after reaching the final key.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ClipMode {
+    /// Hold the last key.
+    Once,
+    /// Restart at the first key.
+    Loop,
+    /// Return to the first key and hold it.
+    OnceAndBack,
+    /// Repeat complete forward and backward cycles.
+    PingPong,
+}
+
+/// Current playback state.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ClipState {
+    /// The cursor advances with the clock.
+    Playing,
+    /// The current pose is held until resumed.
+    Paused,
+    /// A finite clip reached its endpoint.
+    Completed,
+    /// Playback was stopped and rewound.
+    Stopped,
+}
+
+/// A transition crossed in one call to advance.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ClipEvent {
+    /// Number of complete cycles crossed, including skipped frames.
+    Looped(u64),
+    /// A finite clip reached its endpoint for the first time.
+    Completed,
+}
+
+/// Independent playback of one glTF animation, measured in seconds.
+pub struct ClipController<'a> {
+    model: &'a Model,
+    clip: gltf::Animation<'a>,
+    mode: ClipMode,
+    state: ClipState,
+    duration: f64,
+    phase: f64,
+    speed: f64,
+}
+
+impl Model {
+    fn duration(&self, animation: &gltf::Animation<'_>) -> Result<f64> {
+        let mut duration = 0_f32;
+        for channel in animation.channels() {
+            let last = channel
+                .reader(|b| Some(&self.buffers[b.index()]))
+                .read_inputs()
+                .ok_or("missing animation inputs")?
+                .last()
+                .ok_or("empty animation")?;
+            if !last.is_finite() || last < 0. {
+                return Err("invalid animation duration".into());
+            }
+            duration = duration.max(last);
+        }
+        Ok(duration.into())
+    }
+
+    /// One-way lengths in the same order as clip_names.
+    pub fn clip_durations(&self) -> Result<Vec<f64>> {
+        self.document
+            .animations()
+            .map(|a| self.duration(&a))
+            .collect()
+    }
+
+    /// Select a clip by name or zero-based index and start at its first key.
+    pub fn play(&self, key: &str, mode: ClipMode) -> Result<ClipController<'_>> {
+        let clip = self
+            .document
+            .animations()
+            .find(|a| a.name() == Some(key) || key.parse::<usize>() == Ok(a.index()))
+            .ok_or_else(|| format!("unknown animation {key}"))?;
+        let duration = self.duration(&clip)?;
+        Ok(ClipController {
+            model: self,
+            clip,
+            mode,
+            state: ClipState::Playing,
+            duration,
+            phase: 0.,
+            speed: 1.,
+        })
+    }
+}
+
+impl ClipController<'_> {
+    /// One-way clip duration before speed scaling.
+    pub fn duration(&self) -> f64 {
+        self.duration
+    }
+    /// State of the playback clock.
+    pub fn state(&self) -> ClipState {
+        self.state
+    }
+    /// Sample position within the source clip, accounting for the return leg.
+    pub fn time(&self) -> f64 {
+        if self.phase > self.duration {
+            self.period() - self.phase
+        } else {
+            self.phase
+        }
+    }
+    fn period(&self) -> f64 {
+        match self.mode {
+            ClipMode::OnceAndBack | ClipMode::PingPong => self.duration * 2.,
+            _ => self.duration,
+        }
+    }
+    fn repeats(&self) -> bool {
+        matches!(self.mode, ClipMode::Loop | ClipMode::PingPong)
+    }
+    /// Set a finite nonnegative rate. Zero freezes the current pose.
+    pub fn set_speed(&mut self, speed: f64) -> Result<()> {
+        if !speed.is_finite() || speed < 0. {
+            return Err("invalid clip speed".into());
+        }
+        self.speed = speed;
+        Ok(())
+    }
+    /// Freeze a playing clip.
+    pub fn pause(&mut self) {
+        if self.state == ClipState::Playing {
+            self.state = ClipState::Paused
+        }
+    }
+    /// Continue a paused clip without resetting its phase.
+    pub fn resume(&mut self) {
+        if self.state == ClipState::Paused {
+            self.state = ClipState::Playing
+        }
+    }
+    /// Rewind and stop. Sampling now returns the first key.
+    pub fn stop(&mut self) {
+        self.phase = 0.;
+        self.state = ClipState::Stopped
+    }
+    /// Replay from the beginning with the current speed.
+    pub fn restart(&mut self) {
+        self.phase = 0.;
+        self.state = ClipState::Playing
+    }
+    /// Set absolute clip-local seconds without emitting events. Finite modes
+    /// clamp to the endpoint. Seeking from stopped or completed holds the pose.
+    pub fn seek(&mut self, seconds: f64) -> Result<()> {
+        if !seconds.is_finite() || seconds < 0. {
+            return Err("invalid clip position".into());
+        }
+        let period = self.period();
+        self.phase = if self.repeats() && period > 0. {
+            seconds % period
+        } else {
+            seconds.min(period)
+        };
+        if !self.repeats() && self.phase == period {
+            self.state = ClipState::Completed
+        } else if self.state != ClipState::Playing {
+            self.state = ClipState::Paused
+        }
+        Ok(())
+    }
+    /// Advance by elapsed wall time. Backward jumps use seek instead.
+    pub fn advance(&mut self, delta: f64) -> Result<Option<ClipEvent>> {
+        if !delta.is_finite() || delta < 0. {
+            return Err("invalid playback delta".into());
+        }
+        if self.state != ClipState::Playing || delta == 0. || self.speed == 0. {
+            return Ok(None);
+        }
+        let next = self.phase + delta * self.speed;
+        if !next.is_finite() {
+            return Err("clip time overflow".into());
+        }
+        let event = self.event_between(self.phase, next)?;
+        self.seek(next)?;
+        Ok(event)
+    }
+    /// Report crossings in (from, to] on an unwrapped clip timeline,
+    /// without changing playback state. Backward seeks emit no transition.
+    pub fn event_between(&self, from: f64, to: f64) -> Result<Option<ClipEvent>> {
+        if !from.is_finite() || !to.is_finite() || from < 0. || to < 0. {
+            return Err("invalid clip interval".into());
+        }
+        if to <= from {
+            return Ok(None);
+        }
+        let period = self.period();
+        if self.repeats() {
+            if period == 0. {
+                return Ok(None);
+            }
+            let cycles = (to / period).floor() - (from / period).floor();
+            if !cycles.is_finite() || cycles >= u64::MAX as f64 {
+                return Err("clip loop count overflow".into());
+            }
+            Ok((cycles >= 1.).then_some(ClipEvent::Looped(cycles as u64)))
+        } else {
+            Ok(
+                ((from < period || period == 0. && from == 0.) && to >= period)
+                    .then_some(ClipEvent::Completed),
+            )
+        }
+    }
+    /// Resolve the current pose, with optional per-instance morph weights.
+    pub fn sample(&self, world: Mat4, weights: Option<&[f32]>) -> Result<Vec<Mesh>> {
+        self.model
+            .pose(world, Some((&self.clip, self.time() as f32)), weights)
+    }
+}

@@ -1,0 +1,21 @@
+use lyoka
+
+view Clips {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 8], orthographicHeight: 6)
+        Environment("Studio", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Once", position: [-3.3, 0, 0], source: "Models/Gem.gltf", animation: "Linear",
+              delay: 1, looping: false) {
+            Material("Coral", color: "#FF7D6E")
+        }
+        Model("Return", source: "Models/Gem.gltf", animation: "Pulse",
+              autoreverses: true, speed: 2, timeOffset: 1) {
+            Material("Mint", color: "#40DBBE")
+        }
+        Model("Held", position: [3.3, 0, 0], source: "Models/Gem.gltf", animation: "Linear",
+              speed: 0, timeOffset: 2) {
+            Material("Gold", color: "#FFBB47")
+        }
+    }
+}

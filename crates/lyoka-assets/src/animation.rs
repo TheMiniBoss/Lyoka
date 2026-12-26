@@ -27,6 +27,22 @@ impl Model {
         if !time.is_finite() {
             return Err("non-finite clip time".into());
         }
+        if let Some(key) = clip {
+            let mut player = self.play(key, crate::ClipMode::Loop)?;
+            if player.duration() > 0. {
+                player.seek(f64::from(time.rem_euclid(player.duration() as f32)))?;
+            }
+            return player.sample(world, weights);
+        }
+        self.pose(world, None, weights)
+    }
+
+    pub(crate) fn pose(
+        &self,
+        world: Mat4,
+        clip: Option<(&gltf::Animation<'_>, f32)>,
+        weights: Option<&[f32]>,
+    ) -> Result<Vec<Mesh>> {
         if weights.is_some() && self.parts.iter().all(|p| p.shapes.is_none()) {
             return Err("model has no blend shapes".into());
         }
@@ -37,25 +53,7 @@ impl Model {
             .iter()
             .map(|n| Mat4::from_cols_array_2d(&n.transform().matrix()))
             .collect();
-        if let Some(key) = clip {
-            let animation = self
-                .document
-                .animations()
-                .find(|a| a.name() == Some(key) || key.parse::<usize>() == Ok(a.index()))
-                .ok_or_else(|| format!("unknown animation {key}"))?;
-            let mut duration = 0_f32;
-            for channel in animation.channels() {
-                let times = channel
-                    .reader(read)
-                    .read_inputs()
-                    .ok_or("missing animation inputs")?;
-                duration = duration.max(times.last().ok_or("empty animation")?);
-            }
-            let t = if duration > 0. {
-                time.rem_euclid(duration)
-            } else {
-                0.
-            };
+        if let Some((animation, t)) = clip {
             for channel in animation.channels() {
                 let reader = channel.reader(read);
                 let keys: Vec<f32> = reader.read_inputs().ok_or("missing keyframes")?.collect();

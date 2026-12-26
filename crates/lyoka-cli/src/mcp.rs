@@ -187,7 +187,7 @@ impl Preview {
                 let model = self.assets(root)?.model(root, text(args, "path")?)?;
                 let meshes = model.meshes(lyoka_core::Mat4::IDENTITY);
                 let triangles: usize = meshes.iter().map(|m| m.vertices.len() / 3).sum();
-                json!({"parts":meshes.len(),"triangles":triangles,"animations":model.clip_names(),
+                json!({"parts":meshes.len(),"triangles":triangles,"animations":model.clip_names(),"animationDurations":model.clip_durations()?,
                     "texturedParts":meshes.iter().filter(|m|m.material.albedo.is_some()).count()})
             }
             "get_scene_stats" => {

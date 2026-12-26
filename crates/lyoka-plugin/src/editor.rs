@@ -295,19 +295,29 @@ fn transform(d: &Declaration, title: &str, key: &'static str, default: &str, amo
 
 const SPEEDS: [&str; 3] = ["0.5", "1", "2"];
 
-fn playback(d: &Declaration, autoplay: &Edited, speed: &Edited) -> Built {
+fn playback(d: &Declaration, toggle: &Edited, speed: &Edited, reverse: Option<&Edited>) -> Built {
     let mut rows = Vec::new();
-    let source = editor::argument(&d.id, "autoplay").unwrap_or_else(|| "false".into());
-    // Values the code computes are shown as they are written.
-    if let Ok(on) = source.parse::<bool>() {
-        if let Some(choice) = autoplay.choice(&d.id, on.into())
-            && !set(d, "autoplay", &(choice != 0).to_string())
-        {
-            autoplay.reset(on.into());
-        }
-        rows.push(autoplay.control("Autoplay", &[])?);
+    let mut flag =
+        |control: &Edited, key: &'static str, title: &str, default: bool| -> Result<(), String> {
+            let source = editor::argument(&d.id, key).unwrap_or_else(|| default.to_string());
+            // Values the code computes are shown as they are written.
+            if let Ok(on) = source.parse::<bool>() {
+                if let Some(choice) = control.choice(&d.id, on.into())
+                    && !set(d, key, &(choice != 0).to_string())
+                {
+                    control.reset(on.into());
+                }
+                rows.push(control.control(title, &[])?);
+            } else {
+                rows.push(value(Element::text(title), &source)?);
+            }
+            Ok(())
+        };
+    if let Some(control) = reverse {
+        flag(toggle, "looping", "Loop", true)?;
+        flag(control, "autoreverses", "Auto-reverse", false)?;
     } else {
-        rows.push(value(Element::text("Autoplay"), &source)?);
+        flag(toggle, "autoplay", "Autoplay", false)?;
     }
     let source = editor::argument(&d.id, "speed").unwrap_or_else(|| "1".into());
     if let Ok(number) = source.parse::<f64>() {
@@ -332,6 +342,7 @@ fn playback(d: &Declaration, autoplay: &Edited, speed: &Edited) -> Built {
 pub fn inspector(_: &mut ViewCall) -> Built {
     // First, in the same order whatever is selected: Veka finds the states of a view by their order.
     let (autoplay, speed) = (Edited::flag()?, Edited::index()?);
+    let (looping, reverse) = (Edited::flag()?, Edited::flag()?);
     let declarations = editor::declarations();
     let selection = editor::selection();
     let source = editor::document().unwrap_or_default();
@@ -350,6 +361,9 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     let name = node_name(d);
     let title = font(verbatim(name.as_deref().unwrap_or(component)), "title3")?;
     let mut rows = vec![title];
+    if component == "Model" && editor::argument(&d.id, "animation").is_some() {
+        rows.push(playback(d, &looping, &speed, Some(&reverse))?);
+    }
     let mut about = Vec::new();
     if name.is_some() {
         about.push(value(Element::text("Type"), component)?);
@@ -360,7 +374,7 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     }
     rows.push(column("small", about)?);
     if depth == 0 {
-        rows.push(playback(d, &autoplay, &speed)?);
+        rows.push(playback(d, &autoplay, &speed, None)?);
     } else {
         rows.push(transform(d, "Position", "position", "[0, 0, 0]", 0.25)?);
         rows.push(transform(d, "Rotation", "rotation", "[0, 0, 0]", 5.)?);

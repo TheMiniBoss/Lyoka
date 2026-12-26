@@ -324,6 +324,7 @@ fn mcp_model_and_timed_simulation() {
         ],
     );
     assert_eq!(data(&replies[0])["animations"], json!(["Bend"]));
+    assert_eq!(data(&replies[0])["animationDurations"], json!([2.0]));
     assert_eq!(data(&replies[0])["triangles"], 76);
     assert_eq!(data(&replies[1])["geometry"]["triangles"], 166);
     let height = |i: usize| {

@@ -171,8 +171,16 @@ pub struct Playback {
     terrain: Vec<lyoka_assets::Mesh>,
     terrain_count: usize,
     simulation: Option<crate::physics::Simulation>,
+    previous_time: Option<f32>,
+    clip_events: Vec<(String, lyoka_assets::ClipEvent)>,
 }
 impl Playback {
+    /// Model names and transitions since the preceding sample. The first
+    /// sample, a scene change and a backward seek establish a new baseline.
+    pub fn clip_events(&self) -> &[(String, lyoka_assets::ClipEvent)] {
+        &self.clip_events
+    }
+
     /// Advance to an absolute time. Backward seeks rebuild the physics world.
     pub fn sample(
         &mut self,
@@ -181,6 +189,8 @@ impl Playback {
         assets: &mut Assets,
         time: f32,
     ) -> Result<(Frame, scene::Scene), String> {
+        self.clip_events.clear();
+        let mut events = Vec::new();
         crate::timeline::filter_enabled(&mut scene)?;
         let mut frame = Frame::default();
         let paths = scene
@@ -195,6 +205,7 @@ impl Playback {
             folder != base || nodes.iter().ne(scene.nodes.iter().map(|n| &n.declaration))
         });
         if changed {
+            self.previous_time = None;
             self.terrain_count = crate::terra::build(&scene, base, assets, &mut frame)?;
             self.key = Some((
                 base.into(),
@@ -284,12 +295,35 @@ impl Playback {
                         ),
                         _ => None,
                     };
-                    let mut meshes = assets.model(base, path)?.sample_with_weights(
-                        world,
-                        node.arg("animation").and_then(Value::as_str),
-                        time * number(node, "speed", 1.),
-                        weights.as_deref(),
-                    )?;
+                    let model = assets.model(base, path)?;
+                    let mut meshes = if let Some(key) =
+                        node.arg("animation").and_then(Value::as_str)
+                    {
+                        use lyoka_assets::ClipMode;
+                        let looping = !matches!(node.arg("looping"), Some(Value::Bool(false)));
+                        let reverse = matches!(node.arg("autoreverses"), Some(Value::Bool(true)));
+                        let mode = match (looping, reverse) {
+                            (true, false) => ClipMode::Loop,
+                            (false, false) => ClipMode::Once,
+                            (true, true) => ClipMode::PingPong,
+                            (false, true) => ClipMode::OnceAndBack,
+                        };
+                        let mut player = model.play(key, mode)?;
+                        let delay = number(node, "delay", 0.);
+                        let offset = f64::from(number(node, "timeOffset", 0.));
+                        let speed = f64::from(number(node, "speed", 1.));
+                        let cursor = |t: f32| offset + f64::from((t - delay).max(0.)) * speed;
+                        let now = cursor(time);
+                        if let Some(previous) = self.previous_time.filter(|p| *p < time)
+                            && let Some(event) = player.event_between(cursor(previous), now)?
+                        {
+                            events.push((lyoka_vk::name(node)?.into(), event));
+                        }
+                        player.seek(now)?;
+                        player.sample(world, weights.as_deref())?
+                    } else {
+                        model.sample_with_weights(world, None, 0., weights.as_deref())?
+                    };
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {
                             surface(&mat, &mut mesh.material, assets, base)?;
@@ -393,6 +427,8 @@ impl Playback {
         if !camera {
             return Err("render requires lyoka.Camera".into());
         }
+        self.previous_time = Some(time);
+        self.clip_events = events;
         Ok((frame, scene))
     }
 }
