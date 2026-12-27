@@ -17,7 +17,7 @@
             "Landscape", "RigidBody", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
     signatures: {
-        Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4" } },
+        Scene: { doc: "A 3D scene, drawn by the GPU.", params: { autoplay: "true or false", speed: "0 to 4", selection: "text binding for clicks", hoveredTarget: "text binding for hover" } },
         Entity: {
             doc: "A named group with optional transform animation.",
             unlabeled: { name: "text" },

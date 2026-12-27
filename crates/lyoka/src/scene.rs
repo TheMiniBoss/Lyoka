@@ -243,7 +243,17 @@ fn visit_expr(expr: &Expr, view: &str, scenes: &mut Vec<Scene>) -> Result<(), St
         }
         let options = args
             .iter()
-            .map(|arg| Ok((arg.label.clone(), literal(&arg.value)?)))
+            .map(|arg| {
+                let value = if matches!(arg.label.as_deref(), Some("selection" | "hoveredTarget")) {
+                    if !matches!(arg.value.kind, E::Binding(_)) {
+                        return Err(format!("{}: expected a text state binding", arg.value.span));
+                    }
+                    Value::Text(String::new())
+                } else {
+                    literal(&arg.value)?
+                };
+                Ok((arg.label.clone(), value))
+            })
             .collect::<Result<Vec<_>, String>>()?;
         lyoka_vk::playback_rate(&options).map_err(|e| format!("{}: {e}", expr.span))?;
         let entries = match block {

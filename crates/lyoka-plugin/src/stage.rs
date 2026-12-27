@@ -17,12 +17,24 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+pub type Sample = (lyoka::render::Frame, lyoka::scene::Scene);
+
+/// Geometry is delivered with the exact picture it produced.
+#[derive(Clone)]
+pub struct Presentation {
+    pub picture: Arc<Picture>,
+    pub compositor: Arc<Mutex<Compositor>>,
+    pub sample: Option<Arc<Sample>>,
+    pub revision: u64,
+    pub size: (u32, u32),
+}
+
 /// What both threads know of a view.
 #[derive(Default)]
 pub struct Screen(Mutex<Shown>);
 #[derive(Default)]
 struct Shown {
-    latest: Option<(Arc<Picture>, Arc<Mutex<Compositor>>)>,
+    latest: Option<Presentation>,
     /// `latest` was not taken yet.
     fresh: bool,
     /// The scene the interface wants. An error of an older one is not shown.
@@ -43,11 +55,10 @@ impl Screen {
         lock(&self.0).latest.is_some()
     }
     /// The last complete picture, and whether it is a new one.
-    pub fn take(&self) -> Option<(Arc<Picture>, Arc<Mutex<Compositor>>, bool)> {
+    pub fn take(&self) -> Option<(Presentation, bool)> {
         let mut shown = lock(&self.0);
         let fresh = std::mem::take(&mut shown.fresh);
-        let (picture, compositor) = shown.latest.clone()?;
-        Some((picture, compositor, fresh))
+        Some((shown.latest.clone()?, fresh))
     }
 }
 
@@ -225,7 +236,7 @@ fn run(shared: &Shared, refresh: &Refresher) {
 }
 
 impl Worker {
-    fn draw(&mut self, job: &Job) -> Result<(Arc<Picture>, Arc<Mutex<Compositor>>), String> {
+    fn draw(&mut self, job: &Job) -> Result<Presentation, String> {
         let index = match self.devices.iter().position(|d| d.host.same(&job.host)) {
             Some(index) => index,
             None => {
@@ -248,9 +259,20 @@ impl Worker {
             engine: spare.take().unwrap_or_default(),
             ..Default::default()
         });
-        let frame = player.engine.sample(&job.request, job.seconds)?;
+        let (frame, scene) = player.engine.sample(&job.request, job.seconds)?;
         let picture = player.free(device, job.size)?;
         device.painter.draw(&frame, &picture)?;
-        Ok((picture, device.compositor.clone()))
+        let sample = scene
+            .nodes
+            .iter()
+            .any(|n| n.declaration.name == "lyoka.InputTarget")
+            .then(|| Arc::new((frame, scene)));
+        Ok(Presentation {
+            picture,
+            compositor: device.compositor.clone(),
+            sample,
+            revision: job.revision,
+            size: job.size,
+        })
     }
 }

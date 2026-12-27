@@ -381,6 +381,30 @@ Keep a `Pointer` per pointer across frames. Pass its `update` method the
 phase and current route. It sends a release to the pressed target and
 activates it only when released over that target. Cancel on focus loss.
 
+### Native Veka bindings
+
+[Selection.vk](examples/Selection.vk) displays the clicked and hovered
+target names in two text views. Either binding is optional.
+
+```vk
+@State var selected = ""
+@State var hovered = ""
+Scene(selection: $selected, hoveredTarget: $hovered) {
+    Camera("Eye", position: [0, 0, 5])
+    Cube("Tile") {
+        InputTarget("Mint")
+    }
+}
+```
+
+A click writes the InputTarget name to `selection`. Moving the pointer
+updates `hoveredTarget`. An empty area returns an empty string and leaving
+the viewport clears hover. Picking uses the last presented picture, including
+its animation pose and viewport scale. The native Windows and macOS views
+register only the gestures requested by the scene. The static CPU fallback
+does not send pointer events. CLI inspection accepts binding syntax without
+executing the app.
+
 ## Rounded boxes
 
 [Rounded.vk](examples/Rounded.vk) demonstrates rounded cubes on a tray.

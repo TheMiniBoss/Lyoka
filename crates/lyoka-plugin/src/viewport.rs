@@ -18,7 +18,16 @@ thread_local! {
     static VIEWS: RefCell<HashMap<i64, Weak<RefCell<State>>>> = RefCell::default();
 }
 
+struct Displayed {
+    sample: Arc<crate::stage::Sample>,
+    points: (f32, f32),
+    aspect: f32,
+}
+
 struct State {
+    displayed: Option<Displayed>,
+    selection: Option<Rc<veka_plugin::Binding>>,
+    hovered: Option<Rc<veka_plugin::Binding>>,
     id: i64,
     stage: Rc<Stage>,
     screen: Arc<Screen>,
@@ -56,14 +65,30 @@ impl State {
         let mut flags = 0;
         let mut next = false;
         match self.screen.take() {
-            Some((picture, compositor, fresh)) => {
+            Some((presentation, fresh)) => {
+                let crate::stage::Presentation {
+                    picture,
+                    compositor,
+                    sample,
+                    revision,
+                    size,
+                } = presentation;
                 let mut compositor = compositor.lock().unwrap_or_else(PoisonError::into_inner);
                 if compositor.matches(t) {
                     compositor.present(t, &picture)?;
+                    self.displayed =
+                        sample
+                            .filter(|_| revision == self.revision)
+                            .map(|sample| Displayed {
+                                sample,
+                                points: (t.width as f32 / t.scale, t.height as f32 / t.scale),
+                                aspect: size.0 as f32 / size.1 as f32,
+                            });
                     flags = gpu::DREW;
                     next = fresh && self.rate > 0.;
                 } else {
                     // The view is now in another window.
+                    self.displayed = None;
                     self.asked = None;
                 }
             }
@@ -101,6 +126,7 @@ impl State {
         self.last_time = None;
         self.rate = rate;
         self.revision += 1;
+        self.displayed = None;
         self.screen.change(self.revision);
         if let Some(redraw) = &self.redraw {
             redraw.request();
@@ -158,6 +184,9 @@ pub fn view(
         (None, Ok(request)) => {
             let state = Rc::new(RefCell::new(State {
                 id,
+                displayed: None,
+                selection: None,
+                hovered: None,
                 stage: stage.clone(),
                 screen: Arc::default(),
                 request: Arc::new(request),
@@ -172,15 +201,73 @@ pub fn view(
             (state, None)
         }
     };
+    let selection = call.binding("selection").map(Rc::new);
+    let hover = call.binding("hoveredTarget").map(Rc::new);
+    if (call.arg("selection").is_some() && selection.is_none())
+        || (call.arg("hoveredTarget").is_some() && hover.is_none())
+    {
+        return Some(Err(
+            "selection and hoveredTarget require text state bindings".into(),
+        ));
+    }
+    let click = selection.is_some();
+    let motion = hover.is_some();
+    {
+        let mut current = state.borrow_mut();
+        current.selection = selection;
+        current.hovered = hover;
+    }
     let scene = call.gpu_view("lyoka", Drawing(state.clone()))?;
     let screen = state.borrow().screen.clone();
     let wrong = wrong.or_else(|| screen.error());
-    Some(match (wrong, screen.has_picture()) {
+    let layers = match (wrong, screen.has_picture()) {
         (None, true) => layers(scene, None),
         (None, false) => {
             element(c"ProgressView", vec![], vec![]).and_then(|wait| layers(scene, Some(wait)))
         }
         (Some(e), true) => message(&e).and_then(|text| layers(scene, Some(text))),
         (Some(e), false) => Err(e),
-    })
+    };
+    // Overlay content must not swallow a click at the center of the viewport.
+    Some(layers.and_then(|scene| crate::bridge::gestures(scene, id, click, motion)))
+}
+
+/// Resolve by view ID on the UI thread, without keeping any callback data alive in C.
+pub fn pointer(id: i64, hover: bool, point: Option<(f32, f32)>) {
+    let Some(state) = VIEWS.with_borrow(|views| views.get(&id).and_then(Weak::upgrade)) else {
+        return;
+    };
+    let (binding, value) = {
+        let Ok(current) = state.try_borrow() else {
+            return;
+        };
+        let Some(binding) = (if hover {
+            &current.hovered
+        } else {
+            &current.selection
+        })
+        .clone() else {
+            return;
+        };
+        let target = if let Some((x, y)) = point {
+            let Some(view) = &current.displayed else {
+                return;
+            };
+            let (frame, scene) = &*view.sample;
+            let Ok(map) = lyoka::input::InputMap::new(frame, scene) else {
+                return;
+            };
+            let Ok(hit) = map.pick(x / view.points.0, y / view.points.1, view.aspect) else {
+                return;
+            };
+            hit.map_or("", |(route, _)| route.target)
+        } else {
+            ""
+        };
+        (binding, target.to_owned())
+    };
+    // Binding writes can synchronously evaluate the view again.
+    if binding.get().as_str() != Some(value.as_str()) {
+        binding.set(value);
+    }
 }

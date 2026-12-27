@@ -1,0 +1,17 @@
+use lyoka
+
+view Selection {
+    @State var selected = ""
+    @State var hovered = ""
+    VStack {
+        Scene(selection: $selected, hoveredTarget: $hovered) {
+            Camera("Eye", position: [0, 0, 5], orthographicHeight: 4)
+            DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+            Cube("Tile", cornerRadius: 0.15, color: "#23BDB7") {
+                InputTarget("Mint")
+            }
+        }
+        Text(selected)
+        Text(hovered)
+    }
+}

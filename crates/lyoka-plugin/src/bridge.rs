@@ -40,3 +40,45 @@ pub fn placeholder(text: &str) -> Result<Element, String> {
     // SAFETY: The modifier consumes this owned text and returns a new element.
     Element::text(text).map(|p| unsafe { (api.frame)(p, WIDTH as f32, HEIGHT as f32) })
 }
+
+/// Register only explicitly requested gestures. The cookie is a numeric key, never a pointer to Rust data.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn gestures(mut scene: Element, id: i64, click: bool, motion: bool) -> Result<Element, String> {
+    use std::ffi::c_void;
+    use veka_plugin::veka::{VekaContext, VekaGesturePriority};
+    unsafe extern "C" fn tap(_: *mut VekaContext, x: f32, y: f32, _: u32, user: *mut c_void) {
+        let _ = std::panic::catch_unwind(|| {
+            crate::viewport::pointer(user.addr() as i64, false, Some((x, y)))
+        });
+    }
+    unsafe extern "C" fn hover(
+        _: *mut VekaContext,
+        active: bool,
+        x: f32,
+        y: f32,
+        user: *mut c_void,
+    ) {
+        let _ = std::panic::catch_unwind(|| {
+            crate::viewport::pointer(user.addr() as i64, true, active.then_some((x, y)))
+        });
+    }
+    let api = veka();
+    let user = std::ptr::without_provenance_mut(id as usize);
+    if click {
+        if !api.has(offset_of!(VekaApi, spatial_tap_gesture)) {
+            return Err("Veka cannot attach click gestures".into());
+        }
+        // SAFETY: map supplies an owned element, and the callback only looks up the numeric ID.
+        scene = scene.map(|p| unsafe {
+            (api.spatial_tap_gesture)(p, 1, Some(tap), VekaGesturePriority::Simultaneous, user)
+        })?;
+    }
+    if motion {
+        if !api.has(offset_of!(VekaApi, on_continuous_hover)) {
+            return Err("Veka cannot attach hover gestures".into());
+        }
+        // SAFETY: same ownership as tap. A stale ID has no live view and is ignored.
+        scene = scene.map(|p| unsafe { (api.on_continuous_hover)(p, Some(hover), user) })?;
+    }
+    Ok(scene)
+}
