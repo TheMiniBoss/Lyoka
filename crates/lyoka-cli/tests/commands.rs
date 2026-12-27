@@ -64,6 +64,19 @@ fn raycast_animated_scene() {
 }
 
 #[test]
+fn mcp_drag_preserves_the_original_owner_and_validates_limits() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut args = json!({"path":"Targets.vk","x":0.5,"y":0.5,"aspect":1,"endX":0.81,"endY":0.8,"min":[-2,0,0],"max":[2,0,0],"grid":0.5});
+    let valid = tool(1, "drag_scene", args.clone());
+    args.as_object_mut().unwrap().remove("min");
+    let replies = rpc(&dir, &[valid, tool(2, "drag_scene", args)]);
+    let drag = &data(&replies[0])["drag"];
+    assert_eq!(drag["owner"], "Panel");
+    assert_eq!(drag["translation"], json!([1.0, 0.0, 0.0]));
+    assert_eq!(replies[1]["result"]["isError"], true);
+}
+
+#[test]
 fn mcp_picks_only_eligible_surfaces() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let pick = |id, x| {
@@ -159,7 +172,7 @@ fn mcp_lifecycle_catalog_and_inspection() {
     assert_eq!(replies.len(), 7);
     assert_eq!(replies[0]["id"], "start");
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "lyoka-mcp");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 14);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 15);
     assert!(
         data(&replies[2])
             .as_array()

@@ -415,6 +415,28 @@ change redraws the frame without restarting playback. In Rust, apply
 MCP `render_scene` accepts optional `selection` and `hoveredTarget`
 strings for previewing either state without sending pointer events.
 
+### Constrained translation
+
+Call `InputMap::begin_drag(x, y, aspect, limits)` at press time. Store the
+returned Drag until release or cancellation. Each `translation(x, y)`
+gives the total world offset in meters from the press, at the original hit
+depth. Apply it to the owner's starting world position. For a transformed
+parent, convert that offset through the inverse parent transform as a
+vector before adding it to the starting local position. Discard the drag
+on resize or camera changes to start with a new projection.
+
+MCP `drag_scene` computes the same offset without changing the source.
+With the examples directory as root, try these arguments.
+
+```json
+{"path":"Targets.vk","x":0.5,"y":0.5,"aspect":1,"endX":0.81,"endY":0.8,"min":[-2,0,0],"max":[2,0,0],"grid":0.5}
+```
+
+This moves Panel by [1, 0, 0] in the calculation. The grid rounds each
+world component before optional bounds clamp it. Supply both bounds or
+neither. Identical zero limits lock an axis. A miss returns a null drag.
+The endpoint can leave the viewport. Native Veka drag bindings are pending.
+
 ## Rounded boxes
 
 [Rounded.vk](examples/Rounded.vk) demonstrates rounded cubes on a tray.
