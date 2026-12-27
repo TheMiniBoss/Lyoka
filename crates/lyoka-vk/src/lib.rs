@@ -226,6 +226,7 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
             .map_err(|e| (index, format!("{id}: {e}")))?;
         entities.push(entity);
     }
+    let mut targets = std::collections::HashSet::new();
     // Resolve links only after all names are known, including forward references.
     for (index, (child, entity)) in children.iter().zip(&entities).enumerate() {
         if let Some(parent) = child.arg("parent").and_then(Value::as_str) {
@@ -235,6 +236,29 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
                 .ok_or_else(|| (index, format!("{id}: unknown parent {parent}")))?;
             if child.name == "lyoka.ClipTrack" && owner.name != "lyoka.Model" {
                 return Err((index, format!("{id}: ClipTrack parent must be a Model")));
+            }
+            if child.name == "lyoka.InputTarget" {
+                if !matches!(
+                    owner.name.as_str(),
+                    "lyoka.Entity"
+                        | "lyoka.Cube"
+                        | "lyoka.Sphere"
+                        | "lyoka.Plane"
+                        | "lyoka.Cylinder"
+                        | "lyoka.Cone"
+                        | "lyoka.Capsule3D"
+                        | "lyoka.Model"
+                        | "lyoka.Landscape"
+                        | "lyoka.Particles"
+                ) {
+                    return Err((
+                        index,
+                        format!("{id}: InputTarget needs an Entity or geometry parent"),
+                    ));
+                }
+                if !targets.insert(parent) {
+                    return Err((index, format!("duplicate InputTarget on {parent}")));
+                }
             }
             if child.name == "lyoka.BlendShape" && owner.name != "lyoka.Model" {
                 return Err((index, format!("{id}: BlendShape parent must be a Model")));

@@ -12,7 +12,9 @@ fn tools() -> Json {
     let time = json!({"type":"number","minimum":0,"maximum":60,"default":0});
     let size = json!({"type":"integer","minimum":1,"maximum":4096});
     let xyz = json!({"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3});
+    let unit = json!({"type":"number","minimum":0,"maximum":1});
     json!([
+        {"name":"pick_scene","description":"Pick the nearest InputTarget from normalized viewport coordinates, origin top left.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"x":unit,"y":unit,"aspect":{"type":"number","exclusiveMinimum":0}},"required":["path","x","y","aspect"],"additionalProperties":false}},
         {"name":"inspect_clip_events","description":"Report loop, completion and named marker counts in (since, time] in scene seconds without a GPU.","inputSchema":{"type":"object","properties":{"path":path,"since":time,"time":{"type":"number","minimum":0,"maximum":60}},"required":["path","time"],"additionalProperties":false}},
         {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
         {"name":"inspect_model","description":"Inspect a glTF or GLB under the project root.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}},
@@ -255,7 +257,8 @@ impl Preview {
                     self.assets(root)?,
                 )?
             }
-            "render_scene" | "profile_scene" | "simulate_scene" | "raycast_scene" => {
+            "render_scene" | "profile_scene" | "simulate_scene" | "raycast_scene"
+            | "pick_scene" => {
                 let dimension = |key: &str, default: u32| match args.get(key) {
                     None => Ok(default),
                     Some(v) => v
@@ -280,6 +283,20 @@ impl Preview {
                 )?;
                 let load_ms = start.elapsed().as_secs_f64() * 1000.;
                 match tool {
+                    "pick_scene" => {
+                        let scalar = |key: &str| {
+                            args.get(key)
+                                .and_then(Json::as_f64)
+                                .map(|v| v as f32)
+                                .ok_or_else(|| format!("invalid {key}"))
+                        };
+                        let input = lyoka::input::InputMap::new(&frame, &scene)?;
+                        let hit=input.pick(scalar("x")?,scalar("y")?,scalar("aspect")?)?.map(|(route,h)|json!({
+                            "target":route.target,"owner":route.owner,"surface":route.surface,"distance":h.distance,
+                            "position":h.position.to_array(),"normal":h.normal.to_array(),"uv":h.uv
+                        }));
+                        json!({"time":time,"hit":hit})
+                    }
                     "raycast_scene" => {
                         let vector = |key: &str| -> Result<lyoka_core::Vec3, String> {
                             let v = args[key]

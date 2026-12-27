@@ -353,6 +353,34 @@ accepts unsigned 8-, 16- and 32-bit indices and validates the ranges before
 decoding. The limit of 12 million position and normal delta vectors per model
 applies after expansion.
 
+## Pointer targets
+
+[Targets.vk](examples/Targets.vk) gives a panel one shared target, a
+separate button and a decorative dot that lets the pointer pass through.
+
+```vk
+Entity("Panel") {
+    InputTarget("SelectPanel")
+    Cube("Tile")
+    Cube("Button", position: [1.25, 0, 0]) {
+        InputTarget("Open")
+    }
+}
+```
+
+Attach one InputTarget to an Entity or geometry node. Descendants inherit
+the nearest target. Use `acceptsInput: false` on a child target to exclude
+its subtree. A deeper target can opt back in. Other areas with no target
+let the pointer pass through. These rules leave regular ray casts unchanged.
+
+Build `lyoka::input::InputMap::new(&frame, &scene)` from the same sample.
+Call `pick(x, y, aspect)` with normalized coordinates from the top left
+and viewport width divided by height. A hit includes the target name,
+the node carrying it, the intersected surface and triangle hit data.
+Keep a `Pointer` per pointer across frames. Pass its `update` method the
+phase and current route. It sends a release to the pressed target and
+activates it only when released over that target. Cancel on focus loss.
+
 ## Rounded boxes
 
 [Rounded.vk](examples/Rounded.vk) demonstrates rounded cubes on a tray.
@@ -527,6 +555,7 @@ relative path inside this directory. Scene files must be UTF-8 `.vk` files.
 | `edit_scene` | `{"path":"Primitives.vk","old":"#FF7945","new":"#1133FF"}` |
 | `get_gpu_info` | `{}` |
 | `get_scene_stats` | `{"path":"Primitives.vk"}` |
+| `pick_scene` | `{"path":"Targets.vk","x":0.5,"y":0.5,"aspect":1,"time":0}` |
 | `inspect_clip_events` | `{"path":"Markers.vk","since":1,"time":4}` |
 | `render_scene` | `{"path":"Gallery.vk","width":1280,"height":720,"time":0.6}` |
 | `inspect_model` | `{"path":"Models/Vase.glb"}` |

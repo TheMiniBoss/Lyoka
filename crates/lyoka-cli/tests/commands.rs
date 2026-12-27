@@ -64,6 +64,25 @@ fn raycast_animated_scene() {
 }
 
 #[test]
+fn mcp_picks_only_eligible_surfaces() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let pick = |id, x| {
+        tool(
+            id,
+            "pick_scene",
+            json!({"path":"Targets.vk","x":x,"y":0.5,"aspect":1}),
+        )
+    };
+    let replies = rpc(&dir, &[pick(1, 0.5), pick(2, 0.01), pick(3, 1.1)]);
+    let hit = &data(&replies[0])["hit"];
+    assert_eq!(hit["target"], "SelectPanel");
+    assert_eq!(hit["surface"], "Tile");
+    assert_eq!(hit["owner"], "Panel");
+    assert!(data(&replies[1])["hit"].is_null());
+    assert_eq!(replies[2]["result"]["isError"], true);
+}
+
+#[test]
 fn cli_walks_views_and_containers() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("Two.vk");
@@ -140,7 +159,7 @@ fn mcp_lifecycle_catalog_and_inspection() {
     assert_eq!(replies.len(), 7);
     assert_eq!(replies[0]["id"], "start");
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "lyoka-mcp");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 13);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 14);
     assert!(
         data(&replies[2])
             .as_array()

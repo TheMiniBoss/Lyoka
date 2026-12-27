@@ -162,6 +162,17 @@ impl Frame {
 
     /// Select the closest triangle inside the camera's near and far planes.
     pub fn pick(&self, x: f32, y: f32, aspect: f32) -> Result<Option<Hit>, String> {
+        self.pick_where(x, y, aspect, |_| true)
+    }
+
+    /// Pick only geometry accepted by the predicate, before testing triangles.
+    pub fn pick_where(
+        &self,
+        x: f32,
+        y: f32,
+        aspect: f32,
+        accept: impl FnMut(Geometry) -> bool,
+    ) -> Result<Option<Hit>, String> {
         let (origin, dir) = self.camera_ray(x, y, aspect)?;
         let edge = |depth| {
             self.unproject(Vec3::new(x, y, depth), aspect)
@@ -170,7 +181,7 @@ impl Frame {
         let near = edge(self.near_clip)?;
         let far = edge(self.far_clip)?;
         Ok(self
-            .raycast(near, dir, near.distance(far))?
+            .raycast_where(near, dir, near.distance(far), accept)?
             .into_iter()
             .next()
             .map(|mut hit| {
@@ -195,6 +206,17 @@ impl Frame {
 
     /// Double-sided ray cast. Returns one hit per instance sorted nearest first.
     pub fn raycast(&self, origin: Vec3, direction: Vec3, limit: f32) -> Result<Vec<Hit>, String> {
+        self.raycast_where(origin, direction, limit, |_| true)
+    }
+
+    /// Cast a ray while skipping excluded instances before geometry testing.
+    pub fn raycast_where(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        limit: f32,
+        mut accept: impl FnMut(Geometry) -> bool,
+    ) -> Result<Vec<Hit>, String> {
         if !origin.is_finite() || !limit.is_finite() || limit <= 0. {
             return Err("expected finite origin and positive finite distance".into());
         }
@@ -203,6 +225,9 @@ impl Frame {
             .ok_or("expected nonzero finite direction")?;
         let mut hits = Vec::new();
         for (geometry, world, vertices) in self.geometry_iter() {
+            if !accept(geometry) {
+                continue;
+            }
             // Unit shapes have a tight conservative box even under parent shear.
             if matches!(geometry, Geometry::Object(_)) {
                 let half = (world.x_axis.truncate().abs()
