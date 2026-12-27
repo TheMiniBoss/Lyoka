@@ -196,7 +196,7 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
                 .set_enabled(entity, false)
                 .map_err(|e| (index, e.to_string()))?;
         }
-        if names.insert(id, (entity, child.name.as_str())).is_some() {
+        if names.insert(id, (entity, child)).is_some() {
             return Err((index, format!("duplicate name: {id}")));
         }
         scene
@@ -208,11 +208,20 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
     for (index, (child, entity)) in children.iter().zip(&entities).enumerate() {
         if let Some(parent) = child.arg("parent").and_then(Value::as_str) {
             let id = name(child).map_err(|e| (index, e))?;
-            let (target, kind) = names
+            let (target, owner) = names
                 .get(parent)
                 .ok_or_else(|| (index, format!("{id}: unknown parent {parent}")))?;
-            if child.name == "lyoka.ClipTrack" && *kind != "lyoka.Model" {
+            if child.name == "lyoka.ClipTrack" && owner.name != "lyoka.Model" {
                 return Err((index, format!("{id}: ClipTrack parent must be a Model")));
+            }
+            if child.name == "lyoka.ClipMarker"
+                && (!matches!(owner.name.as_str(), "lyoka.Model" | "lyoka.ClipTrack")
+                    || owner.arg("animation").is_none())
+            {
+                return Err((
+                    index,
+                    format!("{id}: ClipMarker needs an animated Model or ClipTrack"),
+                ));
             }
             scene
                 .set_parent(*entity, Some(*target))

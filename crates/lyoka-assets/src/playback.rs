@@ -2,6 +2,15 @@
 use crate::{Mesh, Model, Result};
 use glam::Mat4;
 
+/// Number of passages through a cue on each leg of a clip.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MarkerCrossings {
+    /// Arrivals while playing toward the last key, including loop wraps.
+    pub forward: u64,
+    /// Arrivals while returning toward the first key.
+    pub reverse: u64,
+}
+
 /// How to traverse the keyframes after reaching the final key.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ClipMode {
@@ -291,6 +300,46 @@ impl<'a> ClipController<'a> {
             )
         }
     }
+    /// Count visits to a source time in (from, to] on the unwrapped timeline.
+    /// The initial pose is silent. A turnaround belongs to the arriving leg.
+    pub fn marker_between(&self, at: f64, from: f64, to: f64) -> Result<MarkerCrossings> {
+        if !(0. ..=self.duration).contains(&at) {
+            return Err("marker must lie within the clip".into());
+        }
+        if !from.is_finite() || !to.is_finite() || from < 0. || to < 0. {
+            return Err("invalid marker interval".into());
+        }
+        let period = self.period();
+        let mut hits = MarkerCrossings::default();
+        if to <= from || period == 0. {
+            return Ok(hits);
+        }
+        let count = |phase: f64| -> Result<u64> {
+            if !self.repeats() {
+                return Ok(u64::from(from < phase && phase <= to));
+            }
+            // Count whole cycles and compare the two partial cycles. Never
+            // allocate one event per loop after a long pause.
+            let cycles = (to / period).floor() - (from / period).floor();
+            if !cycles.is_finite() || cycles >= u64::MAX as f64 {
+                return Err("marker count overflow".into());
+            }
+            let partial = |t: f64| u64::from(t % period >= phase);
+            (cycles as u64 + partial(to))
+                .checked_sub(partial(from))
+                .ok_or_else(|| "invalid marker count".into())
+        };
+        if at > 0. {
+            hits.forward = count(at)?;
+        } else if self.mode == ClipMode::Loop {
+            hits.forward = count(period)?;
+        }
+        if period > self.duration && at < self.duration {
+            hits.reverse = count(period - at)?;
+        }
+        Ok(hits)
+    }
+
     /// Capture the current pose and its contribution from zero to one.
     pub fn layer(&self, weight: f32) -> Result<ClipLayer<'a>> {
         if !(0. ..=1.).contains(&weight) {

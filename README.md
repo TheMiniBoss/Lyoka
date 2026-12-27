@@ -246,6 +246,31 @@ delta. A mask selects local channels, so a moving parent still carries its
 children. The inspector lets you toggle additive mode on a clip track.
 If you set a reference time in source, remove it before turning the mode off.
 
+### Named clip markers
+
+A `ClipMarker` under an animated `Model` or `ClipTrack` names a time in the
+source clip, before speed, delay and offset. See [Markers.vk](examples/Markers.vk).
+
+```vk
+Model("Vase", source: "Models/Vase.gltf", animation: "Bend", autoreverses: true) {
+    ClipMarker("Midpoint", time: 1)
+    ClipMarker("Turn", time: 2)
+}
+```
+
+After each successful `Playback::sample`, read `playback.marker_events()`.
+Each entry gives an owner, a marker name and separate `crossings.forward` and
+`crossings.reverse` counts. A long step yields one entry per crossed marker
+in declaration order within each track. Counts cover the interval after the
+previous sample through the current sample, including the track's final
+instant. Turnarounds count on arrival only. A marker at zero fires on a
+loop wrap or a return to the start. Initial samples, rewinds and scene edits
+establish a silent baseline. Set `enabled: false` on a cue to mute it.
+
+Rust controllers expose the same counts through
+`marker_between(at, from, to)` with unwrapped clip times. These notifications
+are for host code. Veka does not automatically invoke a script for a cue.
+
 ## Blend shapes and clips
 
 [BlendShapes.vk](examples/BlendShapes.vk) displays two instances of one
