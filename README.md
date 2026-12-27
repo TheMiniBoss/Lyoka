@@ -278,6 +278,12 @@ instant. Turnarounds count on arrival only. A marker at zero fires on a
 loop wrap or a return to the start. Initial samples, rewinds and scene edits
 establish a silent baseline. Set `enabled: false` on a cue to mute it.
 
+In MCP, call `inspect_clip_events` with a scene path and an ending `time`
+in seconds. The optional `since` defaults to zero. Each request independently
+reports `clipEvents` for loops and completions, plus `markerEvents` for
+directional cue counts. The lower bound is excluded and the upper bound is
+included. Both must be in the range 0–60 seconds. No GPU is required.
+
 Rust controllers expose the same counts through
 `marker_between(at, from, to)` with unwrapped clip times. These notifications
 are for host code. Veka does not automatically invoke a script for a cue.
@@ -496,6 +502,7 @@ relative path inside this directory. Scene files must be UTF-8 `.vk` files.
 | `edit_scene` | `{"path":"Primitives.vk","old":"#FF7945","new":"#1133FF"}` |
 | `get_gpu_info` | `{}` |
 | `get_scene_stats` | `{"path":"Primitives.vk"}` |
+| `inspect_clip_events` | `{"path":"Markers.vk","since":1,"time":4}` |
 | `render_scene` | `{"path":"Gallery.vk","width":1280,"height":720,"time":0.6}` |
 | `inspect_model` | `{"path":"Models/Vase.glb"}` |
 | `raycast_scene` | `{"path":"Orbit.vk","time":0,"origin":[2.4,-0.5,5],"direction":[0,0,-1],"distance":10}` |

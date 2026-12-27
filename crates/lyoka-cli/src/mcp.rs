@@ -13,6 +13,7 @@ fn tools() -> Json {
     let size = json!({"type":"integer","minimum":1,"maximum":4096});
     let xyz = json!({"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3});
     json!([
+        {"name":"inspect_clip_events","description":"Report loop, completion and named marker counts in (since, time] in scene seconds without a GPU.","inputSchema":{"type":"object","properties":{"path":path,"since":time,"time":{"type":"number","minimum":0,"maximum":60}},"required":["path","time"],"additionalProperties":false}},
         {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
         {"name":"inspect_model","description":"Inspect a glTF or GLB under the project root.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}},
         {"name":"simulate_scene","description":"Sample simulation at time in seconds and return world transforms.","inputSchema":{"type":"object","properties":{"path":path,"time":time},"required":["path"],"additionalProperties":false}},
@@ -183,6 +184,52 @@ impl Preview {
 
     fn content(&mut self, root: &Path, tool: &str, args: &Json) -> Result<Json, String> {
         let data = match tool {
+            "inspect_clip_events" => {
+                let path = scene_path(root, args)?;
+                let since = args
+                    .get("since")
+                    .map_or(Some(0.), Json::as_f64)
+                    .ok_or("invalid since")?;
+                let end = args
+                    .get("time")
+                    .and_then(Json::as_f64)
+                    .ok_or("invalid time")?;
+                if !(0. ..=60.).contains(&end) || !(0. ..=end).contains(&since) {
+                    return Err("expected 0 <= since <= time <= 60".into());
+                }
+                let base = path.parent().ok_or("invalid path")?;
+                let mut scenes = scene::parse(&scene::read(&path)?)?;
+                if scenes.len() != 1 {
+                    return Err("inspect_clip_events expects exactly one lyoka.Scene".into());
+                }
+                let scene = scenes.remove(0);
+                let mut player = render::Playback::default();
+                let assets = self.assets(root)?;
+                player.sample(scene.clone(), base, assets, since as f32)?;
+                player.sample(scene, base, assets, end as f32)?;
+                use lyoka_assets::ClipEvent;
+                let clips = player
+                    .clip_events()
+                    .iter()
+                    .map(|(owner, event)| match event {
+                        ClipEvent::Looped(count) => {
+                            json!({"owner":owner,"kind":"looped","count":count})
+                        }
+                        ClipEvent::Completed => json!({"owner":owner,"kind":"completed"}),
+                    })
+                    .collect::<Vec<_>>();
+                let markers = player
+                    .marker_events()
+                    .iter()
+                    .map(|hit| {
+                        json!({
+                            "owner":hit.owner,"marker":hit.marker,
+                            "forward":hit.crossings.forward,"reverse":hit.crossings.reverse
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                json!({"since":since,"time":end,"clipEvents":clips,"markerEvents":markers})
+            }
             "inspect_model" => {
                 let model = self.assets(root)?.model(root, text(args, "path")?)?;
                 let meshes = model.meshes(lyoka_core::Mat4::IDENTITY);

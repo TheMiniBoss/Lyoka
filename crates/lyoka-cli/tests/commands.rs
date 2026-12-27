@@ -140,7 +140,7 @@ fn mcp_lifecycle_catalog_and_inspection() {
     assert_eq!(replies.len(), 7);
     assert_eq!(replies[0]["id"], "start");
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "lyoka-mcp");
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 12);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 13);
     assert!(
         data(&replies[2])
             .as_array()
@@ -371,6 +371,69 @@ fn native_render_tracks_and_corner_radius() {
         changed > 50,
         "rounding the two cubes should change the silhouettes and highlights ({changed} pixels)"
     );
+}
+
+#[test]
+fn simulation_intervals_report_clip_cues_without_session_history() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let sample = |id, from: Value, time| {
+        tool(
+            id,
+            "inspect_clip_events",
+            json!({"path":"Markers.vk","since":from,"time":time}),
+        )
+    };
+    let replies = rpc(
+        &root,
+        &[
+            sample(1, json!(1), 4.),
+            sample(2, json!(4), 4.),
+            sample(3, json!(1), 4.),
+            tool(
+                4,
+                "inspect_clip_events",
+                json!({"path":"Markers.vk","time":4}),
+            ),
+            tool(
+                5,
+                "inspect_clip_events",
+                json!({"path":"Trim.vk","since":3,"time":4}),
+            ),
+            sample(6, json!(5), 4.),
+            sample(7, json!(-1), 4.),
+            sample(8, json!("0"), 4.),
+            sample(9, json!(0), 61.),
+        ],
+    );
+    let first = data(&replies[0]);
+    assert_eq!(first, data(&replies[2]));
+    assert_eq!(
+        first["markerEvents"],
+        json!([
+            {"owner":"Vase","marker":"Midpoint","forward":0,"reverse":1},
+            {"owner":"Vase","marker":"Turn","forward":1,"reverse":0},
+            {"owner":"Accent","marker":"Beat","forward":2,"reverse":0}
+        ])
+    );
+    assert_eq!(
+        first["clipEvents"],
+        json!([
+            {"owner":"Vase","kind":"looped","count":1},
+            {"owner":"Accent","kind":"looped","count":2}
+        ])
+    );
+    assert_eq!(data(&replies[1])["markerEvents"], json!([]));
+    assert_eq!(data(&replies[1])["clipEvents"], json!([]));
+    let full = data(&replies[3]);
+    assert_eq!(full["since"], 0.);
+    assert_eq!(full["markerEvents"][0]["forward"], 1);
+    assert_eq!(
+        data(&replies[4])["clipEvents"][1],
+        json!({"owner":"Lift","kind":"completed"})
+    );
+    for r in &replies[5..] {
+        assert_eq!(r["result"]["isError"], true);
+    }
 }
 
 #[test]
