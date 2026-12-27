@@ -5,6 +5,8 @@
 pub enum Kind {
     /// One finite weight per morph target.
     Weights,
+    /// Finite scalar for a single morph target.
+    MorphWeight,
     /// Nonempty string.
     Text,
     /// Boolean.
@@ -211,6 +213,16 @@ pub const COMPONENTS: &[Component] = &[
             ("blendShapeWeights", Weights),
         ],
         required: &["source"],
+    },
+    Component {
+        name: "BlendShape",
+        properties: &[
+            ("node", Text),
+            ("target", Text),
+            ("weight", MorphWeight),
+            ("enabled", Flag),
+        ],
+        required: &["parent", "node", "target", "weight"],
     },
     Component {
         name: "ClipMarker",

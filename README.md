@@ -312,6 +312,31 @@ base normals gets new face normals. Picking and bounds use the deformed
 vertices. The shader derives its tangent basis from UVs. Tangent deltas
 are unsupported.
 
+### Named blend shapes
+
+[Expressions.vk](examples/Expressions.vk) holds one weight while the other
+continues to follow its clip. Select the BlendShape in the Lyoka inspector
+to adjust a literal weight by 0.05. Expressions remain read-only.
+
+```vk
+Model("Gem", source: "Models/Gem.gltf", animation: "Linear") {
+    BlendShape("FixHeight", node: "Crystal", target: "Height", weight: 0.5)
+}
+```
+
+Use MCP `inspect_model` and read `blendShapeSets` to discover morphable
+nodes and their targets. Names come from the glTF node and the optional
+mesh `extras.targetNames` array. Use `node: "#0"` for glTF node zero and
+`target: "#1"` for the second target when names are missing, ambiguous
+or start with a hash. The target array must match the target count for
+its names to be used. Unnamed entries appear as null.
+
+A named weight overrides the corresponding `blendShapeWeights` value,
+animated value or asset default before skinning. Each node and target
+pair accepts one active override. Use `enabled: false` to release it.
+Rust callers can inspect `Model::blend_shape_sets()` and pass a slice of
+`BlendShapeOverride` values to `Model::sample_with_controls`.
+
 ## glTF geometry
 
 The importer reads glTF and GLB triangles, triangle strips and triangle fans.

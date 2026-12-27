@@ -437,6 +437,19 @@ fn simulation_intervals_report_clip_cues_without_session_history() {
 }
 
 #[test]
+fn inspect_model_reports_named_morph_targets() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let replies = rpc(
+        &root,
+        &[tool(1, "inspect_model", json!({"path":"Models/Gem.gltf"}))],
+    );
+    assert_eq!(
+        data(&replies[0])["blendShapeSets"],
+        json!([{"index":0,"name":"Crystal","targets":["Height","Width"]}])
+    );
+}
+
+#[test]
 fn mcp_model_and_timed_simulation() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let replies = rpc(

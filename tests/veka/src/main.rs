@@ -366,7 +366,7 @@ fn test_panels(project: &Path) {
 }
 "#.replace(
     r#"lyoka.Cube("#,
-    r#"lyoka.Model(\"Gem\", source: \"Gem.gltf\", animation: \"Pulse\") {\n            lyoka.ClipTrack(\"Accent\", animation: \"Linear\")\n        }\n        lyoka.Cube("#,
+    r#"lyoka.Model(\"Gem\", source: \"Gem.gltf\", animation: \"Pulse\") {\n            lyoka.ClipTrack(\"Accent\", animation: \"Linear\")\n            lyoka.BlendShape(\"HeightLock\", node: \"Crystal\", target: \"Height\", weight: 0.5)\n        }\n        lyoka.Cube("#,
 ),
     )
     .unwrap();
@@ -439,6 +439,24 @@ fn test_panels(project: &Path) {
     assert_eq!(toggles.len(), 3, "{:?}", surface.texts());
     click(&mut surface, toggles[2].center());
     assert!(shows(&surface, "additive: true"), "{:?}", surface.texts());
+    let shape = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "HeightLock")
+        .expect("blend shape")
+        .0
+        .center();
+    click(&mut surface, shape);
+    let step = surface
+        .accessibility_elements()
+        .into_iter()
+        .find(|e| e.label.as_deref() == Some("Increase morph weight"))
+        .expect("morph weight stepper")
+        .rect
+        .center();
+    click(&mut surface, step);
+    assert!(shows(&surface, "weight: 0.55"), "{:?}", surface.texts());
     // One step undoes it, and the switch follows the source without editing it again.
     assert!(!shows(&surface, "autoplay: true"), "{:?}", surface.texts());
     let row = surface

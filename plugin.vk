@@ -12,7 +12,7 @@
         windows: "bin/veka_plugin_lyoka.dll",
         macos: "bin/libveka_plugin_lyoka.dylib",
     },
-    views: ["Scene", "Entity", "Camera", "Model", "ClipTrack", "ClipMarker", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
+    views: ["Scene", "Entity", "Camera", "Model", "BlendShape", "ClipTrack", "ClipMarker", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
             "Landscape", "RigidBody", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
@@ -47,6 +47,15 @@
                 delay: "scene seconds before advancing", timeOffset: "initial seconds within playback range",
                 trimStart: "source start in seconds", trimEnd: "source end in seconds",
                 blendShapeWeights: "one number per morph target", parent: "text",
+                position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        BlendShape: {
+            doc: "Override one morph weight on a glTF node after animation.",
+            unlabeled: { name: "text" },
+            params: {
+                node: "node name or #index", target: "target name or #index",
+                weight: "finite number", enabled: "true by default", parent: "Model name",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },

@@ -96,6 +96,17 @@ impl Model {
         layers: &[crate::ClipLayer<'_>],
         weights: Option<&[f32]>,
     ) -> Result<Vec<Mesh>> {
+        self.sample_with_controls(world, layers, weights, &[])
+    }
+
+    /// Apply named controls on top of global weights, animation or asset defaults.
+    pub fn sample_with_controls(
+        &self,
+        world: Mat4,
+        layers: &[crate::ClipLayer<'_>],
+        weights: Option<&[f32]>,
+        controls: &[crate::BlendShapeOverride],
+    ) -> Result<Vec<Mesh>> {
         if weights.is_some() && self.parts.iter().all(|p| p.shapes.is_none()) {
             return Err("model has no blend shapes".into());
         }
@@ -139,6 +150,27 @@ impl Model {
                 }
             }
         }
+        let mut assigned = std::collections::HashSet::new();
+        let mut edited = std::collections::HashMap::new();
+        for control in controls {
+            let (idx, target, count) = self.resolve_shape(control)?;
+            if !assigned.insert((idx, target)) {
+                return Err(format!(
+                    "duplicate blend shape control on node #{idx}, target #{target}"
+                ));
+            }
+            let values = edited.entry(idx).or_insert_with(|| {
+                weights
+                    .or(mixed[idx].weights.as_deref())
+                    .or_else(|| nodes[idx].weights())
+                    .or_else(|| nodes[idx].mesh().and_then(|m| m.weights()))
+                    .map_or_else(|| vec![0.; count], |v| v.to_vec())
+            });
+            if values.len() != count || !values[target].is_finite() {
+                return Err(format!("expected {count} finite blend shape weights"));
+            }
+            values[target] = control.weight;
+        }
         let mut pose = vec![Mat4::IDENTITY; nodes.len()];
         for &(idx, parent) in &self.order {
             pose[idx] = parent.map_or(Mat4::IDENTITY, |p| pose[p]) * mixed[idx].matrix(&nodes[idx]);
@@ -148,7 +180,11 @@ impl Model {
             let mut mesh = part.mesh.clone();
             mesh.world = world * pose[part.node];
             if let Some(shapes) = &part.shapes
-                && let Some(values) = weights.or(mixed[part.node].weights.as_deref())
+                && let Some(values) = edited
+                    .get(&part.node)
+                    .map(Vec::as_slice)
+                    .or(weights)
+                    .or(mixed[part.node].weights.as_deref())
             {
                 mesh.vertices = shapes.apply(values)?;
             }

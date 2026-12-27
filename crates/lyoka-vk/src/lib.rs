@@ -65,6 +65,7 @@ pub fn vector(value: &Value) -> Option<Vec3> {
 
 fn validate(kind: Kind, value: &Value) -> bool {
     match kind {
+        Kind::MorphWeight => number(value).is_some(),
         Kind::Weights => {
             matches!(value, Value::List(items) if !items.is_empty() && items.iter().all(|v| number(v).is_some()))
         }
@@ -234,6 +235,9 @@ pub fn build_indexed(children: &[ChildView]) -> Result<BuiltScene, (usize, Strin
                 .ok_or_else(|| (index, format!("{id}: unknown parent {parent}")))?;
             if child.name == "lyoka.ClipTrack" && owner.name != "lyoka.Model" {
                 return Err((index, format!("{id}: ClipTrack parent must be a Model")));
+            }
+            if child.name == "lyoka.BlendShape" && owner.name != "lyoka.Model" {
+                return Err((index, format!("{id}: BlendShape parent must be a Model")));
             }
             if child.name == "lyoka.ClipMarker"
                 && (!matches!(owner.name.as_str(), "lyoka.Model" | "lyoka.ClipTrack")

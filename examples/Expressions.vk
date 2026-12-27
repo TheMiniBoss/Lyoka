@@ -1,0 +1,14 @@
+use lyoka
+
+view Expressions {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], orthographicHeight: 5)
+        Environment("Sky", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Free", position: [-1.6, 0, 0], source: "Models/Gem.gltf", animation: "Linear")
+        Model("Held", position: [1.6, 0, 0], source: "Models/Gem.gltf", animation: "Linear") {
+            BlendShape("FixHeight", node: "Crystal", target: "Height", weight: 0.5)
+            Material("Mint", color: "#29C4AF")
+        }
+    }
+}
