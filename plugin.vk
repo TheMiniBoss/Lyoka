@@ -54,7 +54,8 @@
             doc: "Route pointer queries to the parent and its geometry descendants.",
             unlabeled: { name: "text" },
             params: {
-                acceptsInput: "false blocks inheritance", parent: "Entity or geometry name",
+                acceptsInput: "false blocks inheritance", hoverColor: "#RRGGBB", selectedColor: "#RRGGBB",
+                parent: "Entity or geometry name",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },

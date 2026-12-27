@@ -216,7 +216,11 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "InputTarget",
-        properties: &[("acceptsInput", Flag)],
+        properties: &[
+            ("acceptsInput", Flag),
+            ("hoverColor", Color),
+            ("selectedColor", Color),
+        ],
         required: &["parent"],
     },
     Component {

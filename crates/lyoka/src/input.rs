@@ -179,3 +179,62 @@ impl Pointer {
         events
     }
 }
+
+/// Optional visual response to pointer state. Empty names mean no target.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Feedback {
+    /// Last target selected by the host.
+    pub selection: String,
+    /// Target currently under the pointer.
+    pub hovered: String,
+}
+
+impl Feedback {
+    /// Apply to a freshly sampled frame. A selected color takes precedence
+    /// over hover, leaving textures, opacity and lighting parameters intact.
+    pub fn apply(&self, frame: &mut Frame, scene: &Scene) -> Result<(), String> {
+        if self.selection.is_empty() && self.hovered.is_empty() {
+            return Ok(());
+        }
+        let mut colors = std::collections::HashMap::new();
+        for node in &scene.nodes {
+            let d = &node.declaration;
+            if d.name != "lyoka.InputTarget" {
+                continue;
+            }
+            let key = name(d)?;
+            let selected = (key == self.selection)
+                .then(|| d.arg("selectedColor"))
+                .flatten();
+            let hover = (key == self.hovered).then(|| d.arg("hoverColor")).flatten();
+            if let Some(hex) = selected.or(hover).and_then(Value::as_str) {
+                colors.insert(key, crate::runtime::linear(hex));
+            }
+        }
+        if colors.is_empty() {
+            return Ok(());
+        }
+        let map = InputMap::new(frame, scene)?;
+        let changes = |routes: &[Option<Route<'_>>]| {
+            routes
+                .iter()
+                .enumerate()
+                .filter_map(|(i, route)| {
+                    colors.get(route.as_ref()?.target).map(|color| (i, *color))
+                })
+                .collect::<Vec<_>>()
+        };
+        let objects = changes(&map.objects);
+        let meshes = changes(&map.meshes);
+        for (i, color) in objects {
+            frame.objects[i].color = color;
+            if let Some(material) = frame.materials.get_mut(&i) {
+                material.color = color;
+            }
+        }
+        for (i, color) in meshes {
+            frame.meshes[i].material.color = color;
+        }
+        Ok(())
+    }
+}

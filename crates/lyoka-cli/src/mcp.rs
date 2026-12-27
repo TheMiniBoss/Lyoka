@@ -25,6 +25,7 @@ fn tools() -> Json {
         {"name":"render_scene","description":"Render a single Lyoka scene as an inline PNG. Maximum 8388608 pixels. No files are written.","inputSchema":{
             "type":"object","additionalProperties":false,"required":["path"],
             "properties":{"path":path,
+                "selection":{"type":"string"},"hoveredTarget":{"type":"string"},
                 "time":time,"width":{"type":"integer","minimum":1,"maximum":4096,"default":1280},
                 "height":{"type":"integer","minimum":1,"maximum":4096,"default":720}}
         }},
@@ -336,6 +337,18 @@ impl Preview {
                         load_ms,
                     )?,
                     _ => {
+                        let target = |key: &str| {
+                            args.get(key)
+                                .map_or(Some(""), Json::as_str)
+                                .map(str::to_owned)
+                                .ok_or_else(|| format!("invalid {key}"))
+                        };
+                        let mut frame = frame;
+                        lyoka::input::Feedback {
+                            selection: target("selection")?,
+                            hovered: target("hoveredTarget")?,
+                        }
+                        .apply(&mut frame, &scene)?;
                         let png = self.device()?.png(&frame, width, height)?;
                         return Ok(
                             json!({"type":"image","mimeType":"image/png","data":STANDARD.encode(png)}),
