@@ -185,11 +185,22 @@ true for imported clips. Set `looping: false` to hold the last key until
 the scene restarts. With `autoreverses: true`, one cycle includes both
 directions and a finite clip ends at its first key.
 
+Set `trimStart` and `trimEnd` on a Model or ClipTrack to play just a range
+of the source animation. The bounds are absolute clip seconds and default
+to zero and the full length. The end must follow the start. In
+[Trim.vk](examples/Trim.vk) the model plays seconds 1–2 back and forth
+while a later track uses seconds 1.5–2 at half speed. Seeking and
+`timeOffset` are relative to the selected start. Markers and additive
+references keep their original source times. Cues outside the range
+stay silent. The track's `duration` still limits activity in scene seconds.
+
 In Rust, `model.play("Pulse", ClipMode::Once)` returns a controller with
 its own clock. Call `advance(delta_seconds)` and then `sample(world, None)`.
 Use `pause`, `resume`, `set_speed`, `seek`, `stop` and `restart` to control it.
 Seek uses unscaled clip seconds and emits no events. Stop rewinds and holds.
-Restart replays from zero. A completed clip holds its endpoint.
+Use `set_range(start, end)` to restart within a source interval.
+`duration()` gives its length, `source_duration()` the original length
+and `time()` the absolute sample position. Restart returns to the selected start. A completed clip holds its endpoint.
 
 `advance` reports `ClipEvent::Completed` once or `ClipEvent::Looped(count)`
 for all cycles crossed. For authored scenes, reuse a `runtime::Playback`
@@ -396,7 +407,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | `lyoka.Environment` | `sky`, `hdr` (Radiance), `exposure`, `fog`, `bloom`, `vignette` |
 | `lyoka.Landscape` | Required `size: [width, depth]`, optional `heightmap` (red channel), `height`, `resolution` (2–256), `vegetation` (0–4096), `texture`, `color` |
 | `lyoka.ClipTrack` | Required `animation` and Model parent. Supports independent playback, fades, weight and keyed-only overlays |
-| `lyoka.Model` | Required `source` (.gltf or .glb), optional `animation`, `speed`, `looping`, `autoreverses`, `delay`, `timeOffset` and `blendShapeWeights` |
+| `lyoka.Model` | Required `source` (.gltf or .glb), optional `animation`, `speed`, `looping`, `autoreverses`, `delay`, `timeOffset`, `trimStart`, `trimEnd` and `blendShapeWeights` |
 | `lyoka.Material` | Required `parent`, optional `color`, `metallic`, `roughness`, `texture`, `metallicRoughnessTexture`, `normalTexture` |
 | `lyoka.RigidBody` | Required `parent`, optional `dynamic`, `mass`, `velocity`, `restitution`, `friction` |
 | `lyoka.Particles` | `count` (0–4096), `speed`, `lifetime`, `radius`, `color` |

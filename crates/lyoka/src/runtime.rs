@@ -528,6 +528,13 @@ fn clip_layer<'a>(
         (false, true) => ClipMode::OnceAndBack,
     };
     let mut player = model.play(key, mode)?;
+    if node.arg("trimStart").is_some() || node.arg("trimEnd").is_some() {
+        let start = number(node, "trimStart", 0.);
+        let end = number(node, "trimEnd", player.source_duration() as f32);
+        player
+            .set_range(start.into(), end.into())
+            .map_err(|error| format!("{key}: {error}"))?;
+    }
     let delay = number(node, "delay", 0.);
     let duration = number(node, "duration", f32::INFINITY);
     let offset = f64::from(number(node, "timeOffset", 0.));

@@ -234,3 +234,33 @@ fn markers_count_arrivals_once_even_across_many_cycles() {
     }
     assert!(player.marker_between(1., 0., f64::MAX).is_err());
 }
+
+#[test]
+fn trim_rebases_the_clock_but_keeps_markers_and_references_in_source_time() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Models");
+    let model = Assets::new(&dir).unwrap().model(&dir, "Gem.gltf").unwrap();
+    let mut p = model.play("Linear", ClipMode::PingPong).unwrap();
+    p.set_speed(2.).unwrap();
+    p.seek(3.).unwrap();
+    p.set_range(1., 2.).unwrap();
+    assert_eq!((p.time(), p.duration(), p.source_duration()), (1., 1., 4.));
+    assert_eq!(p.advance(0.5).unwrap(), None);
+    assert_eq!(p.time(), 2.);
+    assert_eq!(
+        p.sample(Mat4::IDENTITY, None).unwrap()[0].vertices[0][1],
+        2.
+    );
+    assert_eq!(p.advance(0.25).unwrap(), None);
+    assert_eq!(p.time(), 1.5);
+    assert!(p.layer(1.).unwrap().additive_from(3.).is_ok());
+    for (a, b) in [(-1., 1.), (1., 1.), (2., 1.), (1., 5.), (f64::NAN, 2.)] {
+        assert!(p.set_range(a, b).is_err());
+        assert_eq!(p.time(), 1.5);
+    }
+    assert_eq!(p.advance(0.25).unwrap(), Some(ClipEvent::Looped(1)));
+    assert_eq!(p.marker_between(0.5, 0., 10.).unwrap(), Default::default());
+    assert_eq!(p.marker_between(1., 0., 10.).unwrap().reverse, 5);
+    assert_eq!(p.marker_between(2., 0., 10.).unwrap().forward, 5);
+    p.set_range(0., p.source_duration()).unwrap();
+    assert_eq!(p.time(), 0.);
+}
