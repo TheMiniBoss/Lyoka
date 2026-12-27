@@ -222,6 +222,9 @@ it unchanged. A track's timing is independent of the model's speed.
 | `timeOffset`, `speed`, `looping`, `autoreverses` | Follow the imported clip rules above. Use speed 0 to mix in a fixed pose. |
 | `weight` | Peak influence from 0 to 1. Defaults to 1. |
 | `fadeIn`, `fadeOut` | Linear ramps in scene seconds, default 0. A fade-out needs a duration. Both ramps must fit inside the active interval. |
+| `additive` | Add weighted changes on keyed channels only. The default is false. When enabled, this takes precedence over `keyedOnly`. |
+| `referenceTime` | Optional absolute time in seconds within the additive clip. Omit to use the model's rest pose. Requires `additive: true`. |
+| `maskRoot` | Limit any track to one uniquely named glTF node and its descendants. Use `inspect_model` to list valid names in `maskRoots`. |
 | `keyedOnly` | If true, preserve channels absent from this track. Otherwise blend those channels toward the model's rest pose. |
 | `enabled` | Set false to remove a track from playback and event reporting. |
 
@@ -233,6 +236,15 @@ synthesize a clip completion. In Rust, capture controller poses with
 Translations, scales and morph weights interpolate linearly. Rotations use
 shortest-path quaternion interpolation. Mixing precedes skinning and explicit
 model weights still take precedence.
+
+[Additive.vk](examples/Additive.vk) plays the same bend on two vases.
+The second adds half of the change since the first key on the Base subtree.
+In Rust, use `layer(0.5)?.additive_from(0.)?.subtree("Base")?` or
+`additive()` for a rest reference. Translation, scale and morph weights
+add weighted differences. Rotation composes a weighted local quaternion
+delta. A mask selects local channels, so a moving parent still carries its
+children. The inspector lets you toggle additive mode on a clip track.
+If you set a reference time in source, remove it before turning the mode off.
 
 ## Blend shapes and clips
 

@@ -115,6 +115,20 @@ fn keyed_overlay_preserves_translation_while_full_fade_returns_to_rest() {
             .unwrap()[0]
             .world
     };
+    assert_eq!(pose(shift.layer(0.5).unwrap().additive()).w_axis.x, 5.);
+    let stacked = model
+        .sample_layers(
+            Mat4::IDENTITY,
+            &[spin.layer(1.).unwrap(), spin.layer(0.5).unwrap().additive()],
+            None,
+        )
+        .unwrap()[0]
+        .world;
+    assert!(
+        stacked
+            .transform_vector3(Vec3::X)
+            .abs_diff_eq((Vec3::Y - Vec3::X).normalize(), 1e-5)
+    );
     let mixed = pose(spin.layer(0.5).unwrap());
     assert_eq!(mixed.w_axis.x, 3.);
     assert!(
@@ -130,6 +144,60 @@ fn keyed_overlay_preserves_translation_while_full_fade_returns_to_rest() {
     assert!(
         other
             .sample_layers(Mat4::IDENTITY, &[spin.layer(1.).unwrap()], None)
+            .is_err()
+    );
+}
+
+#[test]
+fn additive_morphs_use_authored_defaults_or_a_fixed_reference() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Models");
+    let model = Assets::new(&dir).unwrap().model(&dir, "Gem.gltf").unwrap();
+    let mut player = model.play("Linear", ClipMode::Once).unwrap();
+    let base = player.layer(1.).unwrap();
+    player.seek(2.).unwrap();
+    let height = |layer, weights: Option<&[f32]>| {
+        model
+            .sample_layers(Mat4::IDENTITY, &[player.layer(1.).unwrap(), layer], weights)
+            .unwrap()[0]
+            .vertices[0][1]
+    };
+    assert_eq!(height(base.additive(), None), 1.75);
+    assert_eq!(
+        height(player.layer(0.5).unwrap().additive_from(0.).unwrap(), None),
+        2.5
+    );
+    assert_eq!(
+        height(player.layer(1.).unwrap().additive(), Some(&[0., 0.])),
+        1.
+    );
+    for invalid in [f64::NAN, -1., 4.1] {
+        assert!(player.layer(1.).unwrap().additive_from(invalid).is_err());
+    }
+    assert!(player.layer(1.).unwrap().subtree("Missing").is_err());
+}
+
+#[test]
+fn duplicate_names_are_excluded_from_masks() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let source = include_str!("../../../examples/Models/Vase.gltf").replace("\"Tip\"", "\"Base\"");
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Models");
+    for file in ["Vase.bin", "Vase.png"] {
+        std::fs::copy(assets.join(file), dir.join(file)).unwrap();
+    }
+    std::fs::write(dir.join("duplicate.gltf"), source).unwrap();
+    let model = Assets::new(dir)
+        .unwrap()
+        .model(dir, "duplicate.gltf")
+        .unwrap();
+    assert_eq!(model.mask_roots(), ["Vase"]);
+    assert!(
+        model
+            .play("Bend", ClipMode::Once)
+            .unwrap()
+            .layer(1.)
+            .unwrap()
+            .subtree("Base")
             .is_err()
     );
 }

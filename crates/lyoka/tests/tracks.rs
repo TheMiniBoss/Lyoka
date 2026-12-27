@@ -68,3 +68,33 @@ view Bad {
         .is_err()
     );
 }
+
+#[test]
+fn additive_example_respects_the_joint_mask_and_reference_time() {
+    let source = include_str!("../../../examples/Additive.vk");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&root).unwrap();
+    let mut playback = Playback::default();
+    let mut meshes = |src: &str| {
+        let scene = scene::parse(src).unwrap().remove(0);
+        playback
+            .sample(scene, &root, &mut assets, 1.)
+            .unwrap()
+            .0
+            .meshes
+    };
+    let original = meshes(source);
+    assert_ne!(original[0].vertices, original[1].vertices);
+    assert_eq!(
+        meshes(&source.replace("Base", "Tip"))[1].vertices,
+        original[1].vertices
+    );
+    for muted in [
+        source.replace("Base", "Vase"),
+        source.replace("referenceTime: 0", "referenceTime: 1"),
+    ] {
+        assert_eq!(meshes(&muted)[1].vertices, original[0].vertices);
+    }
+    assert!(scene::parse(&source.replace("additive: true,", "")).is_err());
+    assert!(scene::parse(&source.replace("referenceTime: 0", "referenceTime: -1")).is_err());
+}

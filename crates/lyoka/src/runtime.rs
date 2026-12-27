@@ -510,12 +510,20 @@ fn clip_layer<'a>(
     let weight =
         number(node, "weight", 1.) * ramp("fadeIn", elapsed) * ramp("fadeOut", duration - elapsed);
     player.seek(now)?;
-    let layer = player.layer(weight)?;
-    Ok(Some(if flag("keyedOnly") {
-        layer.keyed_only()
-    } else {
-        layer
-    }))
+    let mut layer = player.layer(weight)?;
+    if flag("additive") {
+        layer = if let Some(seconds) = node.arg("referenceTime").and_then(Value::as_number) {
+            layer.additive_from(seconds)?
+        } else {
+            layer.additive()
+        };
+    } else if flag("keyedOnly") {
+        layer = layer.keyed_only();
+    }
+    if let Some(name) = node.arg("maskRoot").and_then(Value::as_str) {
+        layer = layer.subtree(name)?;
+    }
+    Ok(Some(layer))
 }
 
 #[cfg(test)]

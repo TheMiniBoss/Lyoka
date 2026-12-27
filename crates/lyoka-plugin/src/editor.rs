@@ -295,7 +295,13 @@ fn transform(d: &Declaration, title: &str, key: &'static str, default: &str, amo
 
 const SPEEDS: [&str; 3] = ["0.5", "1", "2"];
 
-fn playback(d: &Declaration, toggle: &Edited, speed: &Edited, reverse: Option<&Edited>) -> Built {
+fn playback(
+    d: &Declaration,
+    toggle: &Edited,
+    speed: &Edited,
+    reverse: Option<&Edited>,
+    additive: Option<&Edited>,
+) -> Built {
     let mut rows = Vec::new();
     let mut flag =
         |control: &Edited, key: &'static str, title: &str, default: bool| -> Result<(), String> {
@@ -316,6 +322,14 @@ fn playback(d: &Declaration, toggle: &Edited, speed: &Edited, reverse: Option<&E
     if let Some(control) = reverse {
         flag(toggle, "looping", "Loop", true)?;
         flag(control, "autoreverses", "Auto-reverse", false)?;
+        if let Some(additive) = additive {
+            if let Some(source) = editor::argument(&d.id, "referenceTime") {
+                // Turning the mode off would leave an invalid referenceTime in the source.
+                rows.push(value(Element::text("Additive reference (s)"), &source)?);
+            } else {
+                flag(additive, "additive", "Additive", false)?;
+            }
+        }
     } else {
         flag(toggle, "autoplay", "Autoplay", false)?;
     }
@@ -343,6 +357,7 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     // First, in the same order whatever is selected: Veka finds the states of a view by their order.
     let (autoplay, speed) = (Edited::flag()?, Edited::index()?);
     let (looping, reverse) = (Edited::flag()?, Edited::flag()?);
+    let additive = Edited::flag()?;
     let declarations = editor::declarations();
     let selection = editor::selection();
     let source = editor::document().unwrap_or_default();
@@ -363,7 +378,13 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     let mut rows = vec![title];
     if matches!(component, "Model" | "ClipTrack") && editor::argument(&d.id, "animation").is_some()
     {
-        rows.push(playback(d, &looping, &speed, Some(&reverse))?);
+        rows.push(playback(
+            d,
+            &looping,
+            &speed,
+            Some(&reverse),
+            (component == "ClipTrack").then_some(&additive),
+        )?);
     }
     let mut about = Vec::new();
     if name.is_some() {
@@ -375,7 +396,7 @@ pub fn inspector(_: &mut ViewCall) -> Built {
     }
     rows.push(column("small", about)?);
     if depth == 0 {
-        rows.push(playback(d, &autoplay, &speed, None)?);
+        rows.push(playback(d, &autoplay, &speed, None, None)?);
     } else {
         rows.push(transform(d, "Position", "position", "[0, 0, 0]", 0.25)?);
         rows.push(transform(d, "Rotation", "rotation", "[0, 0, 0]", 5.)?);
