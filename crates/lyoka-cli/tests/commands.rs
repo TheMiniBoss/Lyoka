@@ -260,9 +260,11 @@ fn preview_errors_do_not_end_the_session() {
 }
 
 #[test]
-#[ignore = "requires DirectX 12 or Metal"]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
 fn mcp_renders_fresh_pixels_after_an_edit() {
-    use base64::{Engine, engine::general_purpose::STANDARD};
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("Demo.vk"), PRIMITIVES).unwrap();
     let args = json!({"path":"Demo.vk","width":257,"height":145});
@@ -283,20 +285,6 @@ fn mcp_renders_fresh_pixels_after_an_edit() {
     assert!(matches!(gpu["backend"].as_str(), Some("Dx12" | "Metal")));
     assert!(!gpu["name"].as_str().unwrap().is_empty());
     assert_eq!(data(&replies[2])["applied"], true);
-    let decode = |reply: &Value| {
-        let item = &reply["result"]["content"][0];
-        assert_eq!(item["type"], "image");
-        assert_eq!(item["mimeType"], "image/png");
-        let bytes = STANDARD.decode(item["data"].as_str().unwrap()).unwrap();
-        let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
-            .read_info()
-            .unwrap();
-        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
-        let frame = reader.next_frame(&mut pixels).unwrap();
-        assert_eq!((frame.width, frame.height), (257, 145));
-        assert_eq!(frame.color_type, png::ColorType::Rgba);
-        pixels
-    };
     let before = decode(&replies[1]);
     let after = decode(&replies[3]);
     let changed = before
@@ -308,6 +296,81 @@ fn mcp_renders_fresh_pixels_after_an_edit() {
         .count();
     assert!(changed > 500, "the orange sphere should turn blue");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+fn decode(reply: &Value) -> Vec<u8> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let item = &reply["result"]["content"][0];
+    assert_eq!(item["type"], "image");
+    assert_eq!(item["mimeType"], "image/png");
+    let bytes = STANDARD.decode(item["data"].as_str().unwrap()).unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let frame = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!((frame.width, frame.height), (257, 145));
+    assert_eq!(frame.color_type, png::ColorType::Rgba);
+    pixels
+}
+
+#[test]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
+fn native_render_tracks_and_corner_radius() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let render = |id, path: &str, time: f32| {
+        tool(
+            id,
+            "render_scene",
+            json!({"path":path,"width":257,"height":145,"time":time}),
+        )
+    };
+    for path in ["Additive.vk", "Trim.vk", "Markers.vk"] {
+        let replies = rpc(
+            &root,
+            &[
+                render(1, path, 0.),
+                render(2, path, 1.),
+                render(3, path, 0.),
+            ],
+        );
+        let start = decode(&replies[0]);
+        let moved = decode(&replies[1]);
+        assert!(start != moved, "expected motion in {path}");
+        assert!(
+            start == decode(&replies[2]),
+            "seek changed the first frame of {path}"
+        );
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let scene = include_str!("../../../examples/Rounded.vk");
+    fs::write(dir.path().join("Rounded.vk"), scene).unwrap();
+    fs::write(
+        dir.path().join("Sharp.vk"),
+        scene.replace("cornerRadius: 0.2", "cornerRadius: 0"),
+    )
+    .unwrap();
+    let replies = rpc(
+        dir.path(),
+        &[render(1, "Rounded.vk", 0.), render(2, "Sharp.vk", 0.)],
+    );
+    let rounded = decode(&replies[0]);
+    let sharp = decode(&replies[1]);
+    let changed = rounded
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(sharp.as_chunks::<4>().0)
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(x, y)| x.abs_diff(*y) > 12))
+        .count();
+    assert!(
+        changed > 50,
+        "rounding the two cubes should change the silhouettes and highlights ({changed} pixels)"
+    );
 }
 
 #[test]
@@ -346,7 +409,10 @@ fn mcp_model_and_timed_simulation() {
 }
 
 #[test]
-#[ignore = "requires DirectX 12 or Metal"]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
 fn mcp_animated_model_and_profile() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let replies = rpc(

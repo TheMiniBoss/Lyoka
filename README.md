@@ -522,9 +522,10 @@ culling and load errors without a GPU. `simulate_scene` returns sampled
 node transforms. Profiling times a prepared frame with readback, excluding
 PNG encoding. Use 1–60 iterations.
 
-To exercise both native graphics tests, including a render, color edit and
-second render in a single MCP session, run
-`cargo test --locked --workspace -- --include-ignored` on a supported device.
+On Windows and macOS, `cargo test --locked --workspace` includes the native
+graphics tests. They require DirectX 12 or Metal. The tests cover depth,
+surface lighting, transparency, edits in one MCP session, animation seeks,
+profiling and rounded box rendering. Other platforms skip these tests.
 
 ## Development
 

@@ -1,9 +1,12 @@
-//! Native device integration test. Run explicitly on a graphics-capable machine.
+//! Native device integration tests for Windows and macOS.
 use lyoka_core::{Mat4, Vec3};
 use lyoka_render::{Frame, Object, Primitive, Renderer};
 
 #[test]
-#[ignore = "requires DirectX 12 or Metal"]
+#[cfg_attr(
+    not(any(windows, target_os = "macos")),
+    ignore = "requires DirectX 12 or Metal"
+)]
 fn depth_and_transforms() {
     let renderer = Renderer::new().unwrap();
     println!("{}", renderer.adapter());
