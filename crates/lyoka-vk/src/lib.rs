@@ -12,6 +12,10 @@ pub fn playback_rate(args: &[(Option<String>, Value)]) -> Result<f32, String> {
             return Err("duplicate lyoka.Scene argument".into());
         }
         match (key.as_deref(), value) {
+            (Some("selection" | "hoveredTarget"), Value::Text(_)) => (),
+            (Some("selection" | "hoveredTarget"), _) => {
+                return Err("pointer bindings require text state".into());
+            }
             (Some("preview"), Value::Bool(_)) => (),
             (Some("preview"), _) => return Err("expected boolean preview".into()),
             (Some("autoplay"), Value::Bool(on)) => autoplay = *on,
@@ -21,7 +25,12 @@ pub fn playback_rate(args: &[(Option<String>, Value)]) -> Result<f32, String> {
                     .filter(|n| (0.0..=4.0).contains(n))
                     .ok_or("expected speed between 0 and 4")?
             }
-            _ => return Err("lyoka.Scene accepts preview, autoplay and speed".into()),
+            _ => {
+                return Err(
+                    "lyoka.Scene accepts preview, autoplay, speed, selection and hoveredTarget"
+                        .into(),
+                );
+            }
         }
     }
     Ok(if autoplay { speed } else { 0.0 })

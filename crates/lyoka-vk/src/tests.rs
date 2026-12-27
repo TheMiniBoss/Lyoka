@@ -174,7 +174,9 @@ fn manifest_signatures_match_the_catalog() {
         assert_eq!(params(component.name), expected, "{}", component.name);
     }
     for name in params("Scene") {
-        let value = if name == "autoplay" {
+        let value = if matches!(name, "selection" | "hoveredTarget") {
+            Value::Text(String::new())
+        } else if name == "autoplay" {
             Value::Bool(true)
         } else {
             Value::Int(1)

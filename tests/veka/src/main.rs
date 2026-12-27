@@ -334,8 +334,74 @@ fn test_native(surface: &mut Surface, project: &Path) {
         .unwrap()
         .write_image_data(&animated)
         .unwrap();
+    if std::env::args_os().nth(1).is_none() {
+        test_selection(project, |surface, width, height| {
+            draw(surface, 4., width, height, 2.);
+        });
+    }
     println!("Verified source-relative glTF, GLB and animation in Gallery.");
     println!("Verified native GPU composition, autoplay, resize and scale.");
+}
+
+/// Send real UI events to the frame that was just presented, at double density.
+fn test_selection(project: &Path, present: impl FnOnce(&mut Surface, u32, u32)) {
+    use veka_ui::{InputEvent, PointerButton};
+    let path = project.join("Sources/Selection.vk");
+    std::fs::write(&path, include_str!("../../../examples/Selection.vk")).unwrap();
+    let program = App::new().window_vk_program(WindowDesc::new("Selection"), path, "Selection");
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut surface = Surface::new(program.view("Selection"));
+    surface.resize(Size::new(640., 440.), 2.);
+    let rect = surface
+        .frame()
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            veka_graphics::DrawCommand::Image { image, rect, .. } if image.external => Some(*rect),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing interactive scene: {:?}", surface.texts()));
+    present(
+        &mut surface,
+        (rect.size.width * 2.).round() as u32,
+        (rect.size.height * 2.).round() as u32,
+    );
+    let count = |s: &Surface| s.texts().iter().filter(|v| v.trim() == "Mint").count();
+    let position = rect.center();
+    let button = PointerButton::Primary;
+    surface.handle(InputEvent::PointerMoved { position });
+    surface.frame();
+    surface.frame();
+    assert_eq!(count(&surface), 1, "hover: {:?}", surface.texts());
+    surface.handle(InputEvent::PointerDown { position, button });
+    surface.frame();
+    surface.handle(InputEvent::PointerUp { position, button });
+    surface.frame();
+    surface.frame();
+    assert_eq!(count(&surface), 2, "selection: {:?}", surface.texts());
+    let mut empty = position;
+    empty.x += rect.size.width * 0.4;
+    surface.handle(InputEvent::PointerMoved { position: empty });
+    surface.frame();
+    surface.frame();
+    assert_eq!(count(&surface), 1, "hover cleared: {:?}", surface.texts());
+    surface.handle(InputEvent::PointerDown {
+        position: empty,
+        button,
+    });
+    surface.frame();
+    surface.handle(InputEvent::PointerUp {
+        position: empty,
+        button,
+    });
+    surface.frame();
+    surface.frame();
+    assert_eq!(
+        count(&surface),
+        0,
+        "selection cleared: {:?}",
+        surface.texts()
+    );
 }
 
 fn test_panels(project: &Path) {

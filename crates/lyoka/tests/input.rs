@@ -90,3 +90,11 @@ fn invalid_or_duplicate_targets_are_rejected() {
         assert!(scene::parse(&source).err().unwrap().contains(expected));
     }
 }
+
+#[test]
+fn literal_inspection_recognizes_native_bindings_without_executing_them() {
+    let source = include_str!("../../../examples/Selection.vk");
+    assert_eq!(scene::parse(source).unwrap()[0].nodes.len(), 4);
+    assert!(scene::parse(&source.replace("$selected", "123")).is_err());
+    assert!(scene::parse(&source.replace("$hovered", "false")).is_err());
+}

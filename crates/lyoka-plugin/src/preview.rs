@@ -31,7 +31,11 @@ pub struct Engine {
     resources: Option<(PathBuf, Assets)>,
 }
 impl Engine {
-    pub fn sample(&mut self, req: &Request, time: f32) -> Result<lyoka::render::Frame, String> {
+    pub fn sample(
+        &mut self,
+        req: &Request,
+        time: f32,
+    ) -> Result<(lyoka::render::Frame, scene::Scene), String> {
         let scene = scene::from_views(&req.children)?;
         let base = &req.base;
         if self
@@ -43,14 +47,12 @@ impl Engine {
             self.resources = Some((req.root.clone(), Assets::new(&req.root)?));
         }
         let assets = &mut self.resources.as_mut().unwrap().1;
-        let (frame, _) = self
-            .playback
+        self.playback
             .sample(scene, base, assets, time)
-            .map_err(|e| format!("{e} (asset root: {})", base.display()))?;
-        Ok(frame)
+            .map_err(|e| format!("{e} (asset root: {})", base.display()))
     }
     fn draw(&mut self, req: &Request) -> Output {
-        let frame = self.sample(req, 0.)?;
+        let (frame, _) = self.sample(req, 0.)?;
         if self.renderer.is_none() {
             self.renderer = Some(Renderer::new()?);
         }
