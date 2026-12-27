@@ -86,6 +86,7 @@ fn declaration(stmt: &Stmt, spans: &mut Vec<veka_lang::Span>) -> Result<ChildVie
 }
 
 /// A validated Lyoka declaration and its evaluated world matrix.
+#[derive(Clone)]
 pub struct Node {
     /// Evaluated arguments in declaration order.
     pub declaration: ChildView,
@@ -99,6 +100,7 @@ pub struct Node {
 }
 
 /// A single scene block from a Veka source file.
+#[derive(Clone)]
 pub struct Scene {
     view: String,
     line: u32,
