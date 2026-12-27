@@ -386,6 +386,49 @@ pub fn inspector(_: &mut ViewCall) -> Built {
             (component == "ClipTrack").then_some(&additive),
         )?);
     }
+    if component == "BlendShape" {
+        let mut settings = Vec::new();
+        for key in ["node", "target", "enabled"] {
+            if let Some(raw) = editor::argument(&d.id, key) {
+                settings.push(value(verbatim(key), raw.trim_matches('"'))?);
+            }
+        }
+        if let Some(raw) = editor::argument(&d.id, "weight") {
+            if let Some(n) = raw
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| (*n as f32).is_finite())
+            {
+                settings.push(row(
+                    "small",
+                    vec![
+                        secondary(verbatim("Weight"))?,
+                        spacer()?,
+                        verbatim(&raw),
+                        step(
+                            d,
+                            "minus",
+                            "Decrease morph weight",
+                            "weight",
+                            rounded(n - 0.05).to_string(),
+                        )?,
+                        step(
+                            d,
+                            "plus",
+                            "Increase morph weight",
+                            "weight",
+                            rounded(n + 0.05).to_string(),
+                        )?,
+                    ],
+                )?);
+            } else {
+                settings.push(value(verbatim("Weight"), &raw)?);
+            }
+        }
+        rows.push(section("Blend shape", settings)?);
+        return panel("medium", rows);
+    }
     let mut about = Vec::new();
     if name.is_some() {
         about.push(value(Element::text("Type"), component)?);

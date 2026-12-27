@@ -13,6 +13,7 @@
   ],
   "nodes": [
     {
+      "name": "Crystal",
       "mesh": 0,
       "weights": [
         0.25,
@@ -22,6 +23,7 @@
   ],
   "meshes": [
     {
+      "extras": { "targetNames": ["Height", "Width"] },
       "weights": [
         0,
         0.5

@@ -8,6 +8,8 @@ use std::{
     time::SystemTime,
 };
 mod animation;
+mod controls;
+pub use controls::{BlendShapeOverride, BlendShapeSet};
 mod geometry;
 mod model;
 mod morph;

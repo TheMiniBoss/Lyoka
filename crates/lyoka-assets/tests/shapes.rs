@@ -81,3 +81,52 @@ fn skin_scales_morphed_positions_and_transforms_their_normals() {
     assert_eq!(v[0], 1.);
     assert!(Vec3::from_slice(&v[3..]).abs_diff_eq(Vec3::new(0.25, 0., 1.).normalize(), 1e-6));
 }
+
+#[test]
+fn weight_overrides_are_per_node_and_reject_ambiguous_names() {
+    use lyoka_assets::BlendShapeOverride;
+    let dir = tempfile::tempdir().unwrap();
+    let mut scene: gltf::json::Value =
+        gltf::json::deserialize::from_str(include_str!("../../../examples/Models/Gem.gltf"))
+            .unwrap();
+    let duplicate = scene["nodes"][0].clone();
+    scene["nodes"].as_array_mut().unwrap().push(duplicate);
+    scene["scenes"][0]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(1.into());
+    scene["meshes"][0]["extras"]["targetNames"][1] = "Height".into();
+    std::fs::write(dir.path().join("Two.gltf"), scene.to_string()).unwrap();
+    let mut assets = Assets::new(dir.path()).unwrap();
+    let model = assets.model(dir.path(), "Two.gltf").unwrap();
+    let control = |node: &str, target: &str, weight| BlendShapeOverride {
+        node: node.into(),
+        target: target.into(),
+        weight,
+    };
+    let apply = |controls: &[_]| {
+        model.sample_with_controls(Mat4::IDENTITY, &[], Some(&[0.75, 0.]), controls)
+    };
+    assert_eq!(model.blend_shape_sets().len(), 2);
+    let mut heights = apply(&[control("#0", "#0", -0.25)])
+        .unwrap()
+        .iter()
+        .map(|m| m.vertices[0][1])
+        .collect::<Vec<_>>();
+    heights.sort_by(f32::total_cmp);
+    assert_eq!(heights, [0.75, 1.75]);
+    assert!(apply(&[control("Crystal", "#0", 0.)]).is_err());
+    assert!(apply(&[control("#1", "Height", 0.)]).is_err());
+    assert!(apply(&[control("#1", "#2", 0.)]).is_err());
+    assert!(apply(&[control("#0", "#0", f32::NAN)]).is_err());
+    assert!(apply(&[control("#0", "#0", 0.), control("#0", "#0", 1.)]).is_err());
+    scene["meshes"][0]["extras"] = gltf::json::Value::Null;
+    std::fs::write(dir.path().join("Unnamed.gltf"), scene.to_string()).unwrap();
+    let unnamed = assets.model(dir.path(), "Unnamed.gltf").unwrap();
+    assert_eq!(&*unnamed.blend_shape_sets()[0].targets, &[None, None]);
+    assert!(
+        unnamed
+            .sample_with_controls(Mat4::IDENTITY, &[], None, &[control("#0", "#1", 1.25)])
+            .is_ok()
+    );
+}

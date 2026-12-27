@@ -66,6 +66,7 @@ fn describe(name: &str) -> Result<Json, String> {
             Kind::Resolution => "Integer from 2 to 256",
             Kind::Intensity => "Nonnegative number",
             Kind::Fraction => "Number in [0,1]",
+            Kind::MorphWeight => "Finite morph target weight",
             Kind::Weights => "One finite number per glTF morph target, in target order",
             Kind::Color => "#RRGGBB",
         };
@@ -232,9 +233,18 @@ impl Preview {
             }
             "inspect_model" => {
                 let model = self.assets(root)?.model(root, text(args, "path")?)?;
+                let sets = model
+                    .blend_shape_sets()
+                    .iter()
+                    .map(|set| {
+                        json!({
+                            "index":set.node,"name":set.name,"targets":set.targets.as_ref()
+                        })
+                    })
+                    .collect::<Vec<_>>();
                 let meshes = model.meshes(lyoka_core::Mat4::IDENTITY);
                 let triangles: usize = meshes.iter().map(|m| m.vertices.len() / 3).sum();
-                json!({"parts":meshes.len(),"triangles":triangles,"animations":model.clip_names(),"animationDurations":model.clip_durations()?,"maskRoots":model.mask_roots(),
+                json!({"parts":meshes.len(),"triangles":triangles,"animations":model.clip_names(),"animationDurations":model.clip_durations()?,"maskRoots":model.mask_roots(),"blendShapeSets":sets,
                     "texturedParts":meshes.iter().filter(|m|m.material.albedo.is_some()).count()})
             }
             "get_scene_stats" => {

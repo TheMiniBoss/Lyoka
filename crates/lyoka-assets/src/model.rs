@@ -3,6 +3,7 @@ use gltf::buffer;
 
 /// A validated glTF scene. Meshes share their decoded textures.
 pub struct Model {
+    pub(crate) sets: Vec<BlendShapeSet>,
     pub(crate) document: gltf::Document,
     pub(crate) buffers: Vec<Vec<u8>>,
     pub(crate) parts: Vec<Part>,
@@ -71,6 +72,8 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
     let mut seen = vec![false; document.nodes().len()];
     let mut order = Vec::new();
     let mut parts = Vec::new();
+    let mut sets = Vec::new();
+    let mut labels = HashMap::new();
     // Bound decoded displacement vectors across primitives and repeated nodes.
     let mut morph_budget = 12_000_000usize;
     while let Some((node, parent, base)) = stack.pop() {
@@ -221,11 +224,22 @@ pub(super) fn load(cache: &Assets, path: &Path, files: &mut Vec<Stamp>) -> Resul
                 weights,
             });
         }
+        if let Some(count) = target_count.filter(|c| *c > 0) {
+            let targets = labels
+                .entry(mesh.index())
+                .or_insert_with(|| crate::controls::labels(&mesh, count));
+            sets.push(BlendShapeSet {
+                node: id,
+                name: node.name().map(str::to_owned),
+                targets: targets.clone(),
+            });
+        }
     }
     if parts.is_empty() {
         return Err("no triangle mesh in scene".into());
     }
     Ok(Model {
+        sets,
         document,
         buffers,
         parts,

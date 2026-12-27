@@ -248,9 +248,27 @@ impl Playback {
         let mut camera = false;
         let mut light = false;
         let mut environment = false;
+        let mut controls =
+            std::collections::HashMap::<String, Vec<lyoka_assets::BlendShapeOverride>>::new();
         let mut tracks = std::collections::HashMap::<String, Vec<ChildView>>::new();
         let mut overrides = std::collections::HashMap::new();
         for n in &scene.nodes {
+            if n.declaration.name == "lyoka.BlendShape" {
+                let d = &n.declaration;
+                let label = |key| {
+                    d.arg(key)
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("missing BlendShape {key}"))
+                };
+                controls.entry(label("parent")?).or_default().push(
+                    lyoka_assets::BlendShapeOverride {
+                        node: label("node")?,
+                        target: label("target")?,
+                        weight: number(d, "weight", f32::NAN),
+                    },
+                );
+            }
             if n.declaration.name == "lyoka.ClipMarker" {
                 let cue = &n.declaration;
                 let parent = cue
@@ -298,7 +316,7 @@ impl Playback {
                 "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
                     continue;
                 }
-                "lyoka.ClipTrack" | "lyoka.ClipMarker" => continue,
+                "lyoka.ClipTrack" | "lyoka.ClipMarker" | "lyoka.BlendShape" => continue,
                 "lyoka.Landscape" => {
                     entry.terrain = Some(terrain_index);
                     terrain_index += 1;
@@ -362,7 +380,12 @@ impl Playback {
                             layers.push(layer);
                         }
                     }
-                    let mut meshes = model.sample_layers(world, &layers, weights.as_deref())?;
+                    let mut meshes = model.sample_with_controls(
+                        world,
+                        &layers,
+                        weights.as_deref(),
+                        controls.get(name).map_or(&[], Vec::as_slice),
+                    )?;
                     if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
                         for mesh in &mut meshes {
                             surface(&mat, &mut mesh.material, assets, base)?;
