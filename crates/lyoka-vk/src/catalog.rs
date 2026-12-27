@@ -215,6 +215,11 @@ pub const COMPONENTS: &[Component] = &[
         required: &["source"],
     },
     Component {
+        name: "InputTarget",
+        properties: &[("acceptsInput", Flag)],
+        required: &["parent"],
+    },
+    Component {
         name: "BlendShape",
         properties: &[
             ("node", Text),

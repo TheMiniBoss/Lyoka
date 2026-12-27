@@ -1,0 +1,19 @@
+use lyoka
+
+view Targets {
+    Scene {
+        Camera("Eye", position: [0, 0, 5], orthographicHeight: 4)
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Entity("Panel") {
+            InputTarget("SelectPanel")
+            Cube("Tile", cornerRadius: 0.1, color: "#23BDB7")
+            Cube("Accent", position: [-1.25, 0, 0], color: "#227680")
+            Cube("Button", position: [1.25, 0, 0], color: "#EE8245") {
+                InputTarget("Open")
+            }
+            Cube("Dot", position: [0, 0, 1], scale: [0.2, 0.2, 0.2], color: "#FFF2C9") {
+                InputTarget("Decoration", acceptsInput: false)
+            }
+        }
+    }
+}

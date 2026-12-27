@@ -9,7 +9,7 @@ fn flag(node: &ChildView, key: &str) -> bool {
 }
 
 type Hierarchy = (Vec<usize>, Vec<Option<usize>>);
-fn hierarchy(scene: &Scene) -> Result<Hierarchy, String> {
+pub(crate) fn hierarchy(scene: &Scene) -> Result<Hierarchy, String> {
     let ids = scene
         .nodes
         .iter()
@@ -24,7 +24,12 @@ fn hierarchy(scene: &Scene) -> Result<Hierarchy, String> {
             .declaration
             .arg("parent")
             .and_then(Value::as_str)
-            .map(|p| ids[p]);
+            .map(|p| {
+                ids.get(p)
+                    .copied()
+                    .ok_or_else(|| format!("unknown parent {p}"))
+            })
+            .transpose()?;
         if let Some(p) = parent {
             children[p].push(i)
         } else {

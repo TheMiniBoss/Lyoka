@@ -316,6 +316,7 @@ impl Playback {
                 "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
                     continue;
                 }
+                "lyoka.InputTarget" => continue,
                 "lyoka.ClipTrack" | "lyoka.ClipMarker" | "lyoka.BlendShape" => continue,
                 "lyoka.Landscape" => {
                     entry.terrain = Some(terrain_index);
