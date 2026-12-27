@@ -366,6 +366,29 @@ fn native_render_tracks_and_corner_radius() {
     }
 
     let dir = tempfile::tempdir().unwrap();
+    let state = |id, hover: &str, selection: &str| {
+        tool(
+            id,
+            "render_scene",
+            json!({
+                "path":"Selection.vk","width":257,"height":145,"hoveredTarget":hover,"selection":selection
+            }),
+        )
+    };
+    let feedback = rpc(
+        &root,
+        &[
+            state(1, "", ""),
+            state(2, "Mint", ""),
+            state(3, "Mint", "Mint"),
+            state(4, "", "Mint"),
+        ],
+    );
+    let normal = decode(&feedback[0]);
+    let hovered = decode(&feedback[1]);
+    let selected = decode(&feedback[2]);
+    assert!(normal != hovered && hovered != selected && normal != selected);
+    assert!(selected == decode(&feedback[3]));
     let scene = include_str!("../../../examples/Rounded.vk");
     fs::write(dir.path().join("Rounded.vk"), scene).unwrap();
     fs::write(

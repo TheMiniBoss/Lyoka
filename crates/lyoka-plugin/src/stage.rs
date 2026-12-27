@@ -64,6 +64,7 @@ impl Screen {
 
 /// A picture to draw.
 pub struct Job {
+    pub feedback: lyoka::input::Feedback,
     pub view: i64,
     pub host: Host,
     pub request: Arc<Request>,
@@ -259,7 +260,8 @@ impl Worker {
             engine: spare.take().unwrap_or_default(),
             ..Default::default()
         });
-        let (frame, scene) = player.engine.sample(&job.request, job.seconds)?;
+        let (mut frame, scene) = player.engine.sample(&job.request, job.seconds)?;
+        job.feedback.apply(&mut frame, &scene)?;
         let picture = player.free(device, job.size)?;
         device.painter.draw(&frame, &picture)?;
         let sample = scene

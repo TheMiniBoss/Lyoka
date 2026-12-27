@@ -25,6 +25,7 @@ struct Displayed {
 }
 
 struct State {
+    feedback: lyoka::input::Feedback,
     displayed: Option<Displayed>,
     selection: Option<Rc<veka_plugin::Binding>>,
     hovered: Option<Rc<veka_plugin::Binding>>,
@@ -100,6 +101,7 @@ impl State {
         let wanted = (self.revision, (t.width, t.height));
         if next || self.asked != Some(wanted) {
             self.stage.post(Job {
+                feedback: self.feedback.clone(),
                 view: self.id,
                 host: Host::of(t)?,
                 request: self.request.clone(),
@@ -184,6 +186,7 @@ pub fn view(
         (None, Ok(request)) => {
             let state = Rc::new(RefCell::new(State {
                 id,
+                feedback: Default::default(),
                 displayed: None,
                 selection: None,
                 hovered: None,
@@ -216,6 +219,24 @@ pub fn view(
         let mut current = state.borrow_mut();
         current.selection = selection;
         current.hovered = hover;
+        let target = |key| {
+            call.arg(key)
+                .and_then(veka_plugin::Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let feedback = lyoka::input::Feedback {
+            selection: target("selection"),
+            hovered: target("hoveredTarget"),
+        };
+        if feedback != current.feedback {
+            current.feedback = feedback;
+            // Keep the current pose and geometry available during a color change.
+            current.asked = None;
+            if let Some(redraw) = &current.redraw {
+                redraw.request();
+            }
+        }
     }
     let scene = call.gpu_view("lyoka", Drawing(state.clone()))?;
     let screen = state.borrow().screen.clone();

@@ -8,7 +8,7 @@ view Selection {
             Camera("Eye", position: [0, 0, 5], orthographicHeight: 4)
             DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
             Cube("Tile", cornerRadius: 0.15, color: "#23BDB7") {
-                InputTarget("Mint")
+                InputTarget("Mint", hoverColor: "#67F5E0", selectedColor: "#FFAB4E")
             }
         }
         Text(selected)

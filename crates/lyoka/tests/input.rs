@@ -98,3 +98,41 @@ fn literal_inspection_recognizes_native_bindings_without_executing_them() {
     assert!(scene::parse(&source.replace("$selected", "123")).is_err());
     assert!(scene::parse(&source.replace("$hovered", "false")).is_err());
 }
+
+#[test]
+fn feedback_follows_routes_and_leaves_other_surfaces_untouched() {
+    use lyoka::{Vec3, input::Feedback};
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&dir).unwrap();
+    let source = SOURCE
+        .replace(
+            r#"InputTarget("SelectPanel")"#,
+            r##"InputTarget("SelectPanel",hoverColor:"#FF0000",selectedColor:"#00FF00")"##,
+        )
+        .replace(
+            r##"color: "#227680")"##,
+            r##"color: "#227680") {
+                Material("Brass", metallic:0.75)
+            }"##,
+        );
+    let mut sample = || runtime::prepare(&source, &dir, &mut assets, 0.).unwrap();
+    let (mut frame, scene) = sample();
+    let button = frame.objects[1].color;
+    let decoration = frame.objects[2].color;
+    let mut feedback = Feedback {
+        selection: String::new(),
+        hovered: "SelectPanel".into(),
+    };
+    feedback.apply(&mut frame, &scene).unwrap();
+    assert_eq!(frame.meshes[0].material.color, Vec3::X);
+    assert_eq!(frame.objects[0].color, Vec3::X);
+    assert_eq!(frame.materials[&0].color, Vec3::X);
+    assert_eq!(frame.materials[&0].metallic, 0.75);
+    assert_eq!(frame.objects[1].color, button);
+    assert_eq!(frame.objects[2].color, decoration);
+    feedback.selection = "SelectPanel".into();
+    let (mut selected, scene) = sample();
+    feedback.apply(&mut selected, &scene).unwrap();
+    assert_eq!(selected.meshes[0].material.color, Vec3::Y);
+    assert_ne!(sample().0.meshes[0].material.color, Vec3::Y);
+}

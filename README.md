@@ -405,6 +405,16 @@ register only the gestures requested by the scene. The static CPU fallback
 does not send pointer events. CLI inspection accepts binding syntax without
 executing the app.
 
+InputTarget accepts optional `hoverColor` and `selectedColor` in #RRGGBB.
+Selection takes priority when both colors apply. Feedback replaces the
+base color on routed surfaces, keeping textures, opacity and lighting.
+Nested targets and excluded decorations keep their own colors. A state
+change redraws the frame without restarting playback. In Rust, apply
+`lyoka::input::Feedback` once per freshly sampled frame.
+
+MCP `render_scene` accepts optional `selection` and `hoveredTarget`
+strings for previewing either state without sending pointer events.
+
 ## Rounded boxes
 
 [Rounded.vk](examples/Rounded.vk) demonstrates rounded cubes on a tray.
