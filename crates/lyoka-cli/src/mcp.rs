@@ -14,6 +14,7 @@ fn tools() -> Json {
     let xyz = json!({"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3});
     let unit = json!({"type":"number","minimum":0,"maximum":1});
     json!([
+        {"name":"drag_scene","description":"Compute world translation of a captured InputTarget from normalized press x,y to endX,endY. Optional relative limits in meters must contain zero.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"x":unit,"y":unit,"aspect":{"type":"number","exclusiveMinimum":0},"endX":{"type":"number"},"endY":{"type":"number"},"grid":{"type":"number","exclusiveMinimum":0},"min":xyz,"max":xyz},"required":["path","x","y","aspect","endX","endY"],"additionalProperties":false}},
         {"name":"pick_scene","description":"Pick the nearest InputTarget from normalized viewport coordinates, origin top left.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"x":unit,"y":unit,"aspect":{"type":"number","exclusiveMinimum":0}},"required":["path","x","y","aspect"],"additionalProperties":false}},
         {"name":"inspect_clip_events","description":"Report loop, completion and named marker counts in (since, time] in scene seconds without a GPU.","inputSchema":{"type":"object","properties":{"path":path,"since":time,"time":{"type":"number","minimum":0,"maximum":60}},"required":["path","time"],"additionalProperties":false}},
         {"name":"raycast_scene","description":"Find visible geometry along a world ray at a given time, nearest first.","inputSchema":{"type":"object","properties":{"path":path,"time":time,"origin":xyz,"direction":xyz,"distance":{"type":"number","exclusiveMinimum":0,"default":1000}},"required":["path","origin","direction"],"additionalProperties":false}},
@@ -259,7 +260,7 @@ impl Preview {
                 )?
             }
             "render_scene" | "profile_scene" | "simulate_scene" | "raycast_scene"
-            | "pick_scene" => {
+            | "drag_scene" | "pick_scene" => {
                 let dimension = |key: &str, default: u32| match args.get(key) {
                     None => Ok(default),
                     Some(v) => v
@@ -283,8 +284,16 @@ impl Preview {
                     time,
                 )?;
                 let load_ms = start.elapsed().as_secs_f64() * 1000.;
+                let vector = |key: &str| -> Result<lyoka_core::Vec3, String> {
+                    let v = args[key]
+                        .as_array()
+                        .filter(|v| v.len() == 3)
+                        .ok_or_else(|| format!("expected three numbers for {key}"))?;
+                    let n = |i: usize| v[i].as_f64().map(|n| n as f32).ok_or("expected number");
+                    Ok(lyoka_core::Vec3::new(n(0)?, n(1)?, n(2)?))
+                };
                 match tool {
-                    "pick_scene" => {
+                    "drag_scene" | "pick_scene" => {
                         let scalar = |key: &str| {
                             args.get(key)
                                 .and_then(Json::as_f64)
@@ -292,22 +301,35 @@ impl Preview {
                                 .ok_or_else(|| format!("invalid {key}"))
                         };
                         let input = lyoka::input::InputMap::new(&frame, &scene)?;
-                        let hit=input.pick(scalar("x")?,scalar("y")?,scalar("aspect")?)?.map(|(route,h)|json!({
+                        let (x, y, aspect) = (scalar("x")?, scalar("y")?, scalar("aspect")?);
+                        if tool == "drag_scene" {
+                            let limits = lyoka::input::DragLimits {
+                                grid: args.get("grid").map(|_| scalar("grid")).transpose()?,
+                                bounds: match (args.get("min"), args.get("max")) {
+                                    (None, None) => None,
+                                    _ => Some((vector("min")?, vector("max")?)),
+                                },
+                            };
+                            let (u, v) = (scalar("endX")?, scalar("endY")?);
+                            if !u.is_finite() || !v.is_finite() {
+                                return Err("invalid drag endpoint".into());
+                            }
+                            let drag = match input.begin_drag(x, y, aspect, limits)? {
+                                Some(d) => {
+                                    json!({"target":d.target,"owner":d.owner,"translation":d.translation(u,v)?.to_array()})
+                                }
+                                None => Json::Null,
+                            };
+                            json!({"time":time,"drag":drag})
+                        } else {
+                            let hit=input.pick(x,y,aspect)?.map(|(route,h)|json!({
                             "target":route.target,"owner":route.owner,"surface":route.surface,"distance":h.distance,
                             "position":h.position.to_array(),"normal":h.normal.to_array(),"uv":h.uv
                         }));
-                        json!({"time":time,"hit":hit})
+                            json!({"time":time,"hit":hit})
+                        }
                     }
                     "raycast_scene" => {
-                        let vector = |key: &str| -> Result<lyoka_core::Vec3, String> {
-                            let v = args[key]
-                                .as_array()
-                                .filter(|v| v.len() == 3)
-                                .ok_or_else(|| format!("expected three numbers for {key}"))?;
-                            let n =
-                                |i: usize| v[i].as_f64().map(|n| n as f32).ok_or("expected number");
-                            Ok(lyoka_core::Vec3::new(n(0)?, n(1)?, n(2)?))
-                        };
                         let distance = args
                             .get("distance")
                             .map_or(Ok(1000.), |n| n.as_f64().ok_or("invalid distance"))?

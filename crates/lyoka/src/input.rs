@@ -238,3 +238,88 @@ impl Feedback {
         Ok(())
     }
 }
+
+use crate::Vec3;
+
+/// Motion limits in world meters, relative to the pose at press time.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DragLimits {
+    /// Positive grid spacing. Snapping precedes clamping.
+    pub grid: Option<f32>,
+    /// Inclusive ranges containing zero. Use zero at both ends to lock an axis.
+    pub bounds: Option<(Vec3, Vec3)>,
+}
+
+/// One captured target. The projection at press time stays fixed across samples.
+#[derive(Debug)]
+pub struct Drag {
+    /// InputTarget that received the initial press.
+    pub target: String,
+    /// Node to translate, which may be an ancestor of the hit surface.
+    pub owner: String,
+    start: [f32; 2],
+    right: Vec3,
+    down: Vec3,
+    limits: DragLimits,
+}
+impl InputMap<'_> {
+    /// Capture the first eligible hit and a camera-facing plane through it.
+    pub fn begin_drag(
+        &self,
+        x: f32,
+        y: f32,
+        aspect: f32,
+        limits: DragLimits,
+    ) -> Result<Option<Drag>, String> {
+        if limits.grid.is_some_and(|g| !g.is_finite() || g <= 0.) {
+            return Err("grid must be positive and finite".into());
+        }
+        if let Some((lo, hi)) = limits.bounds
+            && (!lo.is_finite()
+                || !hi.is_finite()
+                || lo.max_element() > 0.
+                || hi.min_element() < 0.)
+        {
+            return Err("drag bounds must be finite and include zero".into());
+        }
+        let Some((route, hit)) = self.pick(x, y, aspect)? else {
+            return Ok(None);
+        };
+        let depth = self
+            .frame
+            .project(hit.position, aspect)
+            .ok_or("invalid drag depth")?
+            .z;
+        let point = |u, v| {
+            self.frame
+                .unproject(Vec3::new(u, v, depth), aspect)
+                .ok_or("invalid drag plane")
+        };
+        let center = point(0.5, 0.5)?;
+        Ok(Some(Drag {
+            target: route.target.into(),
+            owner: route.owner.into(),
+            start: [x, y],
+            right: (point(1., 0.5)? - center) * 2.,
+            down: (point(0.5, 1.)? - center) * 2.,
+            limits,
+        }))
+    }
+}
+impl Drag {
+    /// Total world translation since press, including moves outside the viewport.
+    /// Apply to the original pose, never accumulate successive results.
+    pub fn translation(&self, x: f32, y: f32) -> Result<Vec3, String> {
+        let mut delta = self.right * (x - self.start[0]) + self.down * (y - self.start[1]);
+        if let Some(grid) = self.limits.grid {
+            delta = (delta / grid).round() * grid;
+        }
+        if !delta.is_finite() {
+            return Err("invalid drag displacement".into());
+        }
+        if let Some((lo, hi)) = self.limits.bounds {
+            delta = delta.clamp(lo, hi);
+        }
+        Ok(delta)
+    }
+}

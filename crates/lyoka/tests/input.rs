@@ -136,3 +136,67 @@ fn feedback_follows_routes_and_leaves_other_surfaces_untouched() {
     assert_eq!(selected.meshes[0].material.color, Vec3::Y);
     assert_ne!(sample().0.meshes[0].material.color, Vec3::Y);
 }
+
+#[test]
+fn captured_drag_snaps_then_clamps_without_changing_targets() {
+    use lyoka::{Vec3, input::DragLimits};
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&dir).unwrap();
+    let (frame, scene) = runtime::prepare(SOURCE, &dir, &mut assets, 0.).unwrap();
+    let map = InputMap::new(&frame, &scene).unwrap();
+    let limits = DragLimits {
+        grid: Some(0.25),
+        bounds: Some((-Vec3::X, Vec3::X * 1.1)),
+    };
+    let drag = map.begin_drag(0.5, 0.5, 2., limits).unwrap().unwrap();
+    assert_eq!((&*drag.target, &*drag.owner), ("SelectPanel", "Panel"));
+    assert_eq!(drag.translation(0.5, 0.5).unwrap(), Vec3::ZERO);
+    assert_eq!(drag.translation(0.55, 0.1).unwrap(), Vec3::X * 0.5);
+    assert_eq!(drag.translation(1.2, 0.9).unwrap(), Vec3::X * 1.1);
+    assert_eq!(drag.translation(-1., 0.9).unwrap(), -Vec3::X);
+    assert!(drag.translation(f32::NAN, 0.).is_err());
+    assert!(map.begin_drag(0., 0., 1., limits).unwrap().is_none());
+    assert!(
+        map.begin_drag(
+            0.5,
+            0.5,
+            1.,
+            DragLimits {
+                grid: Some(0.),
+                ..limits
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        map.begin_drag(
+            0.5,
+            0.5,
+            1.,
+            DragLimits {
+                bounds: Some((Vec3::X, Vec3::X)),
+                ..limits
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn perspective_drag_keeps_press_depth_and_grab_offset() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&dir).unwrap();
+    let (mut frame, scene) = runtime::prepare(SOURCE, &dir, &mut assets, 0.).unwrap();
+    frame.orthographic_height = None;
+    let map = InputMap::new(&frame, &scene).unwrap();
+    let (_, hit) = map.pick(0.52, 0.51, 1.).unwrap().unwrap();
+    let drag = map
+        .begin_drag(0.52, 0.51, 1., Default::default())
+        .unwrap()
+        .unwrap();
+    let end = frame
+        .project(hit.position + drag.translation(0.9, 0.3).unwrap(), 1.)
+        .unwrap();
+    assert!((end.x - 0.9).abs() < 1e-5 && (end.y - 0.3).abs() < 1e-5);
+    assert_eq!(end.z, frame.project(hit.position, 1.).unwrap().z);
+}
