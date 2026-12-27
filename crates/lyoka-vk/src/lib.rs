@@ -121,6 +121,12 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if matches!(component.name, "Model" | "ClipTrack")
+        && let Some(end) = view.arg("trimEnd").and_then(number)
+        && view.arg("trimStart").and_then(number).unwrap_or(0.) >= end
+    {
+        return Err(format!("{id}: trimStart must precede trimEnd"));
+    }
     if component.name == "ClipTrack" {
         if view.arg("referenceTime").is_some()
             && !matches!(view.arg("additive"), Some(Value::Bool(true)))
@@ -139,9 +145,16 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
     }
     if component.name == "Model"
         && view.arg("animation").is_none()
-        && ["looping", "autoreverses", "delay", "timeOffset"]
-            .iter()
-            .any(|k| view.arg(k).is_some())
+        && [
+            "looping",
+            "autoreverses",
+            "delay",
+            "timeOffset",
+            "trimStart",
+            "trimEnd",
+        ]
+        .iter()
+        .any(|k| view.arg(k).is_some())
     {
         return Err(format!("{id}: clip controls require animation"));
     }

@@ -1,0 +1,13 @@
+use lyoka
+
+view Trim {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], orthographicHeight: 5)
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Crystal", source: "Models/Gem.gltf", animation: "Linear",
+              trimStart: 1, trimEnd: 2, autoreverses: true) {
+            ClipTrack("Lift", animation: "Linear", delay: 3, trimStart: 1.5,
+                      trimEnd: 2, looping: false, speed: 0.5)
+        }
+    }
+}

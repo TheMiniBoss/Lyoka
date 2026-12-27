@@ -44,7 +44,8 @@
             params: {
                 source: "text", animation: "text", speed: "0 or more",
                 looping: "true by default", autoreverses: "return to first key",
-                delay: "scene seconds before advancing", timeOffset: "initial clip seconds",
+                delay: "scene seconds before advancing", timeOffset: "initial seconds within playback range",
+                trimStart: "source start in seconds", trimEnd: "source end in seconds",
                 blendShapeWeights: "one number per morph target", parent: "text",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
@@ -63,7 +64,8 @@
             params: {
                 animation: "clip name or index", speed: "0 or more", looping: "true by default",
                 autoreverses: "return to first key", delay: "start in scene seconds",
-                timeOffset: "initial clip seconds", duration: "positive scene seconds",
+                timeOffset: "initial seconds within playback range",
+                trimStart: "source start in seconds", trimEnd: "source end in seconds", duration: "positive scene seconds",
                 fadeIn: "seconds", fadeOut: "seconds, requires duration", weight: "0 to 1",
                 keyedOnly: "affect animated channels only", additive: "add local motion to previous tracks",
                 referenceTime: "reference clip seconds for additive tracks", maskRoot: "glTF node and descendants",

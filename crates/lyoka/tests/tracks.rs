@@ -162,3 +162,35 @@ fn markers_follow_their_owner_clock_and_reset_with_the_scene() {
             .is_err()
     );
 }
+
+#[test]
+fn trim_limits_both_primary_and_overlay_clocks() {
+    let source = include_str!("../../../examples/Trim.vk");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&root).unwrap();
+    let mut playback = Playback::default();
+    let mut sample = |src: &str, t| {
+        let scene = scene::parse(src).unwrap().remove(0);
+        let frame = playback.sample(scene, &root, &mut assets, t)?.0;
+        Ok::<_, String>((
+            frame.meshes[0].vertices[0][1],
+            playback.clip_events().to_vec(),
+        ))
+    };
+    assert_eq!(sample(source, 0.).unwrap().0, 1.5);
+    assert_eq!(sample(source, 1.).unwrap().0, 2.);
+    assert_eq!(
+        sample(source, 2.).unwrap(),
+        (1.5, vec![("Crystal".into(), ClipEvent::Looped(1))])
+    );
+    assert_eq!(sample(source, 3.).unwrap().0, 1.75);
+    assert_eq!(
+        sample(source, 4.).unwrap().1,
+        [
+            ("Crystal".into(), ClipEvent::Looped(1)),
+            ("Lift".into(), ClipEvent::Completed)
+        ]
+    );
+    assert!(sample(&source.replace("trimEnd: 2", "trimEnd: 5"), 0.).is_err());
+    assert!(scene::parse(&source.replace("trimEnd: 2", "trimEnd: 1")).is_err());
+}

@@ -52,6 +52,8 @@ pub struct ClipController<'a> {
     clip: gltf::Animation<'a>,
     mode: ClipMode,
     state: ClipState,
+    source_duration: f64,
+    start: f64,
     duration: f64,
     phase: f64,
     speed: f64,
@@ -111,6 +113,8 @@ impl Model {
             clip,
             mode,
             state: ClipState::Playing,
+            source_duration: duration,
+            start: 0.,
             duration,
             phase: 0.,
             speed: 1.,
@@ -184,7 +188,24 @@ impl ClipLayer<'_> {
 }
 
 impl<'a> ClipController<'a> {
-    /// One-way clip duration before speed scaling.
+    /// Select a nonempty interval of the original clip and restart playback.
+    /// Both bounds are absolute source seconds. Speed and mode are preserved.
+    pub fn set_range(&mut self, start: f64, end: f64) -> Result<()> {
+        if !(0. <= start && start < end && end <= self.source_duration) {
+            return Err("expected 0 <= trimStart < trimEnd <= clip duration".into());
+        }
+        self.start = start;
+        self.duration = end - start;
+        self.restart();
+        Ok(())
+    }
+
+    /// Length of the original animation, independent of the playback range.
+    pub fn source_duration(&self) -> f64 {
+        self.source_duration
+    }
+
+    /// One-way playback range duration before speed scaling.
     pub fn duration(&self) -> f64 {
         self.duration
     }
@@ -194,11 +215,12 @@ impl<'a> ClipController<'a> {
     }
     /// Sample position within the source clip, accounting for the return leg.
     pub fn time(&self) -> f64 {
-        if self.phase > self.duration {
-            self.period() - self.phase
-        } else {
-            self.phase
-        }
+        self.start
+            + if self.phase > self.duration {
+                self.period() - self.phase
+            } else {
+                self.phase
+            }
     }
     fn period(&self) -> f64 {
         match self.mode {
@@ -239,7 +261,7 @@ impl<'a> ClipController<'a> {
         self.phase = 0.;
         self.state = ClipState::Playing
     }
-    /// Set absolute clip-local seconds without emitting events. Finite modes
+    /// Set seconds relative to the selected start without emitting events. Finite modes
     /// clamp to the endpoint. Seeking from stopped or completed holds the pose.
     pub fn seek(&mut self, seconds: f64) -> Result<()> {
         if !seconds.is_finite() || seconds < 0. {
@@ -303,7 +325,7 @@ impl<'a> ClipController<'a> {
     /// Count visits to a source time in (from, to] on the unwrapped timeline.
     /// The initial pose is silent. A turnaround belongs to the arriving leg.
     pub fn marker_between(&self, at: f64, from: f64, to: f64) -> Result<MarkerCrossings> {
-        if !(0. ..=self.duration).contains(&at) {
+        if !(0. ..=self.source_duration).contains(&at) {
             return Err("marker must lie within the clip".into());
         }
         if !from.is_finite() || !to.is_finite() || from < 0. || to < 0. {
@@ -311,6 +333,10 @@ impl<'a> ClipController<'a> {
         }
         let period = self.period();
         let mut hits = MarkerCrossings::default();
+        let at = at - self.start;
+        if !(0. ..=self.duration).contains(&at) {
+            return Ok(hits);
+        }
         if to <= from || period == 0. {
             return Ok(hits);
         }
@@ -352,7 +378,7 @@ impl<'a> ClipController<'a> {
             weight,
             blend: Blend::Replace,
             mask: None,
-            duration: self.duration,
+            duration: self.source_duration,
         })
     }
 
