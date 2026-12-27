@@ -366,7 +366,7 @@ fn test_panels(project: &Path) {
 }
 "#.replace(
     r#"lyoka.Cube("#,
-    r#"lyoka.Model(\"Gem\", source: \"Gem.gltf\", animation: \"Pulse\")\n        lyoka.Cube("#,
+    r#"lyoka.Model(\"Gem\", source: \"Gem.gltf\", animation: \"Pulse\") {\n            lyoka.ClipTrack(\"Accent\", animation: \"Linear\")\n        }\n        lyoka.Cube("#,
 ),
     )
     .unwrap();
@@ -426,6 +426,19 @@ fn test_panels(project: &Path) {
         click(&mut surface, toggles[index].center());
         assert!(shows(&surface, expected), "{:?}", surface.texts());
     }
+    let track = surface
+        .rects_of("Text")
+        .into_iter()
+        .zip(surface.texts())
+        .find(|(_, text)| text.trim() == "Accent")
+        .expect("clip track")
+        .0
+        .center();
+    click(&mut surface, track);
+    let toggles = surface.rects_of("Toggle");
+    assert_eq!(toggles.len(), 3, "{:?}", surface.texts());
+    click(&mut surface, toggles[2].center());
+    assert!(shows(&surface, "additive: true"), "{:?}", surface.texts());
     // One step undoes it, and the switch follows the source without editing it again.
     assert!(!shows(&surface, "autoplay: true"), "{:?}", surface.texts());
     let row = surface

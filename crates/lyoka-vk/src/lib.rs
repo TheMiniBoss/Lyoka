@@ -122,6 +122,11 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
         }
     }
     if component.name == "ClipTrack" {
+        if view.arg("referenceTime").is_some()
+            && !matches!(view.arg("additive"), Some(Value::Bool(true)))
+        {
+            return Err(format!("{id}: referenceTime requires additive: true"));
+        }
         let duration = view.arg("duration").and_then(number);
         let fade_in = view.arg("fadeIn").and_then(number).unwrap_or(0.);
         let fade_out = view.arg("fadeOut").and_then(number).unwrap_or(0.);

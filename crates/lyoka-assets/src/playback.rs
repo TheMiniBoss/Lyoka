@@ -66,6 +66,21 @@ impl Model {
         Ok(duration.into())
     }
 
+    /// Unique nonempty glTF node names usable as subtree masks.
+    pub fn mask_roots(&self) -> Vec<&str> {
+        let nodes: Vec<_> = self.document.nodes().collect();
+        let mut counts = std::collections::BTreeMap::new();
+        for &(idx, _) in &self.order {
+            if let Some(name) = nodes[idx].name().filter(|s| !s.trim().is_empty()) {
+                *counts.entry(name).or_insert(0usize) += 1;
+            }
+        }
+        counts
+            .into_iter()
+            .filter_map(|(name, n)| (n == 1).then_some(name))
+            .collect()
+    }
+
     /// One-way lengths in the same order as clip_names.
     pub fn clip_durations(&self) -> Result<Vec<f64>> {
         self.document
@@ -94,20 +109,67 @@ impl Model {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Blend {
+    Replace,
+    Keyed,
+    Additive(Option<f32>),
+}
+
 /// A snapshot of one controller, mixed in declaration order before skinning.
 pub struct ClipLayer<'a> {
     pub(crate) model: &'a Model,
     pub(crate) clip: gltf::Animation<'a>,
     pub(crate) time: f32,
     pub(crate) weight: f32,
-    pub(crate) partial: bool,
+    pub(crate) blend: Blend,
+    pub(crate) mask: Option<Vec<bool>>,
+    duration: f64,
 }
 
 impl ClipLayer<'_> {
+    /// Add changes relative to the model's rest pose. Only keyed channels contribute.
+    pub fn additive(mut self) -> Self {
+        self.blend = Blend::Additive(None);
+        self
+    }
+
+    /// Add changes relative to an absolute sample of this same clip.
+    /// The reference is independent of playback speed, looping and direction.
+    pub fn additive_from(mut self, seconds: f64) -> Result<Self> {
+        if !(0. ..=self.duration).contains(&seconds) {
+            return Err("referenceTime must lie within the clip".into());
+        }
+        self.blend = Blend::Additive(Some(seconds as f32));
+        Ok(self)
+    }
+
+    /// Limit changes to a named glTF node and its descendants in the selected scene.
+    pub fn subtree(mut self, name: &str) -> Result<Self> {
+        let nodes: Vec<_> = self.model.document.nodes().collect();
+        let mut mask = vec![false; nodes.len()];
+        let mut found = false;
+        for &(idx, parent) in &self.model.order {
+            let root = nodes[idx].name() == Some(name);
+            if root && found {
+                return Err(format!("ambiguous animation mask root: {name}"));
+            }
+            found |= root;
+            mask[idx] = root || parent.is_some_and(|p| mask[p]);
+        }
+        if !found || name.trim().is_empty() {
+            return Err(format!("unknown animation mask root: {name}"));
+        }
+        self.mask = Some(mask);
+        Ok(self)
+    }
+
     /// Affect only channels keyed by this clip. By default, missing channels
     /// fade toward the model's rest pose as part of a full crossfade.
     pub fn keyed_only(mut self) -> Self {
-        self.partial = true;
+        if self.blend == Blend::Replace {
+            self.blend = Blend::Keyed;
+        }
         self
     }
 }
@@ -239,7 +301,9 @@ impl<'a> ClipController<'a> {
             clip: self.clip.clone(),
             time: self.time() as f32,
             weight,
-            partial: false,
+            blend: Blend::Replace,
+            mask: None,
+            duration: self.duration,
         })
     }
 

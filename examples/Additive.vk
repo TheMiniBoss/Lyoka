@@ -1,0 +1,14 @@
+use lyoka
+
+view Additive {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], orthographicHeight: 5)
+        Environment("Night", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Original", source: "Models/Vase.gltf", animation: "Bend", position: [-1.12, 0, 0])
+        Model("Layered", source: "Models/Vase.gltf", animation: "Bend", position: [1.12, 0, 0]) {
+            ClipTrack("Accent", animation: "Bend", additive: true, referenceTime: 0,
+                      maskRoot: "Base", weight: 0.5)
+        }
+    }
+}
