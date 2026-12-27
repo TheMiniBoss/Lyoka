@@ -107,7 +107,27 @@ fn start(scene: &Scene, terrain: &[lyoka_assets::Mesh]) -> Result<Simulation, St
             "lyoka.Capsule3D" if size.abs_diff_eq(Vec3::splat(size.x), 0.0001) => {
                 ColliderBuilder::capsule_y(size.y * 0.5, size.x * 0.5)
             }
-            "lyoka.Cube" => ColliderBuilder::cuboid(size.x, size.y, size.z),
+            "lyoka.Cube" => {
+                let radius = number(&object.declaration, "cornerRadius", 0.);
+                if radius == 0. {
+                    ColliderBuilder::cuboid(size.x, size.y, size.z)
+                } else if size.x == size.y && size.y == size.z {
+                    let border = 2. * radius * size.x;
+                    let core = size.x - border;
+                    if core == 0. {
+                        ColliderBuilder::ball(size.x)
+                    } else {
+                        ColliderBuilder::round_cuboid(core, core, core, border)
+                    }
+                } else {
+                    let points = crate::rounded::vertices(radius)
+                        .iter()
+                        .map(|v| vec3(Vec3::from_slice(v) * scale.abs()))
+                        .collect::<Vec<_>>();
+                    ColliderBuilder::convex_hull(&points)
+                        .ok_or_else(|| format!("{target}: invalid rounded cube hull"))?
+                }
+            }
             "lyoka.Plane" if !dynamic => ColliderBuilder::cuboid(size.x, 0.025, size.z)
                 .translation(Vector::new(0., -0.025, 0.)),
             _ => {

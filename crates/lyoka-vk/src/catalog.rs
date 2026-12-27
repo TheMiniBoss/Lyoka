@@ -119,7 +119,7 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Cube",
-        properties: &[("color", Color)],
+        properties: &[("color", Color), ("cornerRadius", Fraction)],
         required: &[],
     },
     Component {

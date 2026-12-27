@@ -8,6 +8,7 @@ mod particles;
 mod physics;
 /// Offscreen performance measurements.
 pub mod profile;
+mod rounded;
 /// Load and sample authored scenes.
 pub mod runtime;
 /// Static Veka scene analysis.
