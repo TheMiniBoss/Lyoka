@@ -12,7 +12,7 @@
         windows: "bin/veka_plugin_lyoka.dll",
         macos: "bin/libveka_plugin_lyoka.dylib",
     },
-    views: ["Scene", "Entity", "Camera", "Model", "ClipTrack", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
+    views: ["Scene", "Entity", "Camera", "Model", "ClipTrack", "ClipMarker", "Material", "Cube", "Sphere", "Plane", "Cylinder", "Cone", "Capsule3D",
             "DirectionalLight", "PointLight", "SpotLight", "AreaLight", "Environment",
             "Landscape", "RigidBody", "Particles"],
     // What Veka Editor suggests while typing. A test checks it against the catalog of lyoka-vk.
@@ -46,6 +46,14 @@
                 looping: "true by default", autoreverses: "return to first key",
                 delay: "scene seconds before advancing", timeOffset: "initial clip seconds",
                 blendShapeWeights: "one number per morph target", parent: "text",
+                position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
+            },
+        },
+        ClipMarker: {
+            doc: "Count crossings of a named cue on an animated Model or ClipTrack.",
+            unlabeled: { name: "text" },
+            params: {
+                time: "source clip seconds", enabled: "true by default", parent: "Model or ClipTrack name",
                 position: "[x, y, z]", rotation: "[x, y, z]", scale: "[x, y, z]",
             },
         },

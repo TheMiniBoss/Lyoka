@@ -201,3 +201,36 @@ fn duplicate_names_are_excluded_from_masks() {
             .is_err()
     );
 }
+
+#[test]
+fn markers_count_arrivals_once_even_across_many_cycles() {
+    use lyoka_assets::MarkerCrossings;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Models");
+    let model = Assets::new(&dir).unwrap().model(&dir, "Vase.glb").unwrap();
+    let hits = |mode, at, from, to| {
+        let MarkerCrossings { forward, reverse } = model
+            .play("Bend", mode)
+            .unwrap()
+            .marker_between(at, from, to)
+            .unwrap();
+        (forward, reverse)
+    };
+    use ClipMode::*;
+    assert_eq!(hits(PingPong, 1., 0., 9.), (3, 2));
+    assert_eq!(hits(PingPong, 1., 1., 3.), (0, 1));
+    assert_eq!(hits(PingPong, 2., 0., 10.), (3, 0));
+    assert_eq!(hits(PingPong, 0., 0., 10.), (0, 2));
+    assert_eq!(hits(Loop, 0., 0., 2.), (1, 0));
+    assert_eq!(hits(Loop, 2., 0., 2.), (1, 0));
+    assert_eq!(hits(Loop, 0.5, 0.5, 2_000_000_000.5), (1_000_000_000, 0));
+    assert_eq!(hits(OnceAndBack, 1., 0., 50.), (1, 1));
+    assert_eq!(hits(OnceAndBack, 0., 0., 50.), (0, 1));
+    assert_eq!(hits(Once, 0., 0., 50.), (0, 0));
+    assert_eq!(hits(Once, 2., 0., 50.), (1, 0));
+    assert_eq!(hits(Loop, 1., 2., 0.), (0, 0));
+    let player = model.play("Bend", Loop).unwrap();
+    for at in [-1., 2.1, f64::NAN] {
+        assert!(player.marker_between(at, 0., 1.).is_err());
+    }
+    assert!(player.marker_between(1., 0., f64::MAX).is_err());
+}

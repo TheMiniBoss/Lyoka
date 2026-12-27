@@ -163,6 +163,17 @@ pub fn prepare_scene(
     Playback::default().sample(scene, base, assets, time)
 }
 
+/// One named clip cue reached since the preceding sample.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarkerEvent {
+    /// Name of the Model or ClipTrack.
+    pub owner: String,
+    /// Name of the ClipMarker.
+    pub marker: String,
+    /// Counts in each playback direction.
+    pub crossings: lyoka_assets::MarkerCrossings,
+}
+
 /// Keep terrain and simulation state across successive samples of a native view.
 /// Reset the player after external asset edits.
 #[derive(Default)]
@@ -172,9 +183,15 @@ pub struct Playback {
     terrain_count: usize,
     simulation: Option<crate::physics::Simulation>,
     previous_time: Option<f32>,
+    marker_events: Vec<MarkerEvent>,
     clip_events: Vec<(String, lyoka_assets::ClipEvent)>,
 }
 impl Playback {
+    /// Named cues reached during this sample, grouped by track in declaration order.
+    pub fn marker_events(&self) -> &[MarkerEvent] {
+        &self.marker_events
+    }
+
     /// Model names and transitions since the preceding sample. The first
     /// sample, a scene change and a backward seek establish a new baseline.
     pub fn clip_events(&self) -> &[(String, lyoka_assets::ClipEvent)] {
@@ -190,6 +207,9 @@ impl Playback {
         time: f32,
     ) -> Result<(Frame, scene::Scene), String> {
         self.clip_events.clear();
+        self.marker_events.clear();
+        let mut marker_events = Vec::new();
+        let mut markers = std::collections::HashMap::<String, Vec<(String, f64)>>::new();
         let mut events = Vec::new();
         crate::timeline::filter_enabled(&mut scene)?;
         let mut frame = Frame::default();
@@ -229,6 +249,19 @@ impl Playback {
         let mut tracks = std::collections::HashMap::<String, Vec<ChildView>>::new();
         let mut overrides = std::collections::HashMap::new();
         for n in &scene.nodes {
+            if n.declaration.name == "lyoka.ClipMarker" {
+                let cue = &n.declaration;
+                let parent = cue
+                    .arg("parent")
+                    .and_then(Value::as_str)
+                    .ok_or("missing marker parent")?;
+                // Match the precision of scene timestamps and glTF keys.
+                let at = f64::from(number(cue, "time", f32::NAN));
+                markers
+                    .entry(parent.into())
+                    .or_default()
+                    .push((lyoka_vk::name(cue)?.into(), at));
+            }
             if n.declaration.name == "lyoka.ClipTrack" {
                 let parent = n
                     .declaration
@@ -263,7 +296,7 @@ impl Playback {
                 "lyoka.Entity" | "lyoka.Material" | "lyoka.RigidBody" => {
                     continue;
                 }
-                "lyoka.ClipTrack" => continue,
+                "lyoka.ClipTrack" | "lyoka.ClipMarker" => continue,
                 "lyoka.Landscape" => {
                     entry.terrain = Some(terrain_index);
                     terrain_index += 1;
@@ -313,9 +346,17 @@ impl Playback {
                     let mut layers = Vec::new();
                     let extra = tracks.remove(name).unwrap_or_default();
                     for track in std::iter::once(node).chain(&extra) {
-                        if let Some(layer) =
-                            clip_layer(&model, track, time, self.previous_time, &mut events)?
-                        {
+                        if let Some(layer) = clip_layer(
+                            &model,
+                            track,
+                            time,
+                            self.previous_time,
+                            &mut events,
+                            markers
+                                .get(lyoka_vk::name(track)?)
+                                .map_or(&[], Vec::as_slice),
+                            &mut marker_events,
+                        )? {
                             layers.push(layer);
                         }
                     }
@@ -425,6 +466,7 @@ impl Playback {
         }
         self.previous_time = Some(time);
         self.clip_events = events;
+        self.marker_events = marker_events;
         Ok((frame, scene))
     }
 }
@@ -470,6 +512,8 @@ fn clip_layer<'a>(
     time: f32,
     previous: Option<f32>,
     events: &mut Vec<(String, lyoka_assets::ClipEvent)>,
+    markers: &[(String, f64)],
+    marker_events: &mut Vec<MarkerEvent>,
 ) -> Result<Option<lyoka_assets::ClipLayer<'a>>, String> {
     use lyoka_assets::ClipMode;
     let Some(key) = node.arg("animation").and_then(Value::as_str) else {
@@ -490,6 +534,18 @@ fn clip_layer<'a>(
     let speed = f64::from(number(node, "speed", 1.));
     let cursor = |t: f32| offset + f64::from((t - delay).clamp(0., duration)) * speed;
     let now = cursor(time);
+    for (marker, at) in markers {
+        let crossings = player
+            .marker_between(*at, previous.map_or(now, cursor), now)
+            .map_err(|e| format!("{marker}: {e}"))?;
+        if crossings != Default::default() {
+            marker_events.push(MarkerEvent {
+                owner: lyoka_vk::name(node)?.into(),
+                marker: marker.clone(),
+                crossings,
+            });
+        }
+    }
     if let Some(previous) = previous.filter(|p| *p < time)
         && let Some(event) = player.event_between(cursor(previous), now)?
     {

@@ -1,0 +1,16 @@
+use lyoka
+
+view Markers {
+    Scene(autoplay: true) {
+        Camera("Eye", position: [0, 0, 7], orthographicHeight: 5)
+        DirectionalLight("Key", rotation: [-35, 20, 0], intensity: 62000)
+        Model("Vase", source: "Models/Vase.gltf", animation: "Bend", autoreverses: true) {
+            ClipMarker("Midpoint", time: 1)
+            ClipMarker("Turn", time: 2)
+            ClipTrack("Accent", animation: "Bend", additive: true, delay: 1, duration: 2,
+                      speed: 2, weight: 0.25, fadeOut: 0.5) {
+                ClipMarker("Beat", time: 0.5)
+            }
+        }
+    }
+}

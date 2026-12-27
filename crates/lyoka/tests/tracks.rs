@@ -98,3 +98,67 @@ fn additive_example_respects_the_joint_mask_and_reference_time() {
     assert!(scene::parse(&source.replace("additive: true,", "")).is_err());
     assert!(scene::parse(&source.replace("referenceTime: 0", "referenceTime: -1")).is_err());
 }
+
+#[test]
+fn markers_follow_their_owner_clock_and_reset_with_the_scene() {
+    let source = include_str!("../../../examples/Markers.vk");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut assets = Assets::new(&root).unwrap();
+    let mut playback = Playback::default();
+    let mut sample = |src: &str, t| {
+        let scene = scene::parse(src).unwrap().remove(0);
+        playback.sample(scene, &root, &mut assets, t)?;
+        Ok::<_, String>(
+            playback
+                .marker_events()
+                .iter()
+                .map(|event| {
+                    (
+                        format!("{}/{}", event.owner, event.marker),
+                        event.crossings.forward,
+                        event.crossings.reverse,
+                    )
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    assert!(sample(source, 0.).unwrap().is_empty());
+    assert_eq!(
+        sample(source, 1.).unwrap(),
+        [("Vase/Midpoint".into(), 1, 0)]
+    );
+    assert!(sample(source, 1.).unwrap().is_empty());
+    assert_eq!(
+        sample(source, 4.).unwrap(),
+        [
+            ("Vase/Midpoint".into(), 0, 1),
+            ("Vase/Turn".into(), 1, 0),
+            ("Accent/Beat".into(), 2, 0)
+        ]
+    );
+    assert!(sample(source, 0.).unwrap().is_empty());
+    let decimal = source.replace("time: 1", "time: 0.7");
+    assert!(sample(&decimal, 0.).unwrap().is_empty());
+    assert_eq!(
+        sample(&decimal, 0.7).unwrap(),
+        [("Vase/Midpoint".into(), 1, 0)]
+    );
+    let muted = source.replace("weight: 0.25", "enabled: false");
+    assert!(sample(&muted, 1.).unwrap().is_empty());
+    assert_eq!(sample(&muted, 2.).unwrap(), [("Vase/Turn".into(), 1, 0)]);
+    let offset = source.replace("speed: 2", "timeOffset: 0.5, speed: 2");
+    assert!(sample(&offset, 0.).unwrap().is_empty());
+    assert_eq!(
+        sample(&offset, 1.5).unwrap(),
+        [("Vase/Midpoint".into(), 1, 0)]
+    );
+    assert!(
+        sample(&source.replace("time: 2", "time: 3"), 0.)
+            .unwrap_err()
+            .contains("Turn")
+    );
+    assert!(
+        scene::parse(&source.replace("animation: \"Bend\", autoreverses: true", "speed: 0"))
+            .is_err()
+    );
+}

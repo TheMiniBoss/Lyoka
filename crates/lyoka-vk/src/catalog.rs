@@ -211,6 +211,11 @@ pub const COMPONENTS: &[Component] = &[
         required: &["source"],
     },
     Component {
+        name: "ClipMarker",
+        properties: &[("time", Intensity), ("enabled", Flag)],
+        required: &["time", "parent"],
+    },
+    Component {
         name: "ClipTrack",
         properties: &[
             ("animation", Text),
