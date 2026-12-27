@@ -15,6 +15,10 @@ use 96 sides. Rapier uses analytic colliders. Capsule3D has a fixed 2:1 ratio
 of total height to diameter for physics. Nonuniform visual scaling also
 stretches its end caps. All three support color and Material children.
 
+For a [box with rounded corners](https://developer.apple.com/documentation/realitykit/meshresource/generatebox%28size%3Acornerradius%3A%29),
+use [Cube with cornerRadius](../examples/Rounded.vk). The radius is local
+to the unit cube. Nonuniform scaling produces elliptical corners.
+
 ## Coverage
 
 | Area | Available in Lyoka or in review | Remaining work |
@@ -26,7 +30,7 @@ stretches its end caps. All three support color and Material children.
 | Models | glTF and GLB triangle lists, strips and fans, sparse accessors, CPU skinning and morph targets | Editable geometry, subdivision, additional UV sets, USD interchange |
 | [Blend shapes](https://developer.apple.com/documentation/realitykit/blendshapeweightscomponent) | Dense and sparse indexed position and normal deltas, per-instance weights, step, linear and cubic tracks before skinning | Per-node override sets, named controls and tangent deltas |
 | Materials | [Opacity threshold](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/opacitythreshold), glTF MASK and BLEND, [transparent layers](https://developer.apple.com/documentation/realitykit/physicallybasedmaterial/blending-swift.enum), PBR, unlit, HDR emission, texture-based ambient occlusion, normal strength, metallic and roughness | Order-independent transparency, refraction, custom shaders, video and image surfaces |
-| Mesh generation | Cube, sphere, plane, cylinder, cone, capsule | Rounded boxes, extruded text |
+| Mesh generation | Cube, sphere, plane, cylinder, cone, capsule, rounded boxes | Extruded text |
 | Lighting | Directional, point, spot, area and environment sources, shadow cascades | Baked lighting, probes, local shadows, exposure adaptation |
 | Cameras | Perspective, orthographic, clipping controls, screen projection and camera rays (#8) | Depth of field |
 | Effects | Terrain, instancing, particles, tone mapping, bloom, fog, vignette, MSAA. Particle cones and bursts in #7 | Particle trails, sprite rendering, collision response, extensible postprocessing |

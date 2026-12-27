@@ -181,6 +181,7 @@ pub struct Playback {
     key: Option<(std::path::PathBuf, Vec<ChildView>)>,
     terrain: Vec<lyoka_assets::Mesh>,
     terrain_count: usize,
+    rounded: std::collections::HashMap<u32, std::sync::Arc<[lyoka_assets::Vertex]>>,
     simulation: Option<crate::physics::Simulation>,
     previous_time: Option<f32>,
     marker_events: Vec<MarkerEvent>,
@@ -226,6 +227,7 @@ impl Playback {
         });
         if changed {
             self.previous_time = None;
+            self.rounded.clear();
             self.terrain_count = crate::terra::build(&scene, base, assets, &mut frame)?;
             self.key = Some((
                 base.into(),
@@ -443,12 +445,29 @@ impl Playback {
                 other => primitive(other)
                     .ok_or_else(|| format!("{other} is not supported by the primitive renderer"))?,
             };
-            if let Some(mat) = overrides.remove(lyoka_vk::name(node)?) {
+            let radius = number(node, "cornerRadius", 0.);
+            let surface_node = overrides.remove(lyoka_vk::name(node)?);
+            if radius > 0. || surface_node.is_some() {
                 let mut material = Material {
                     color: color(node),
                     ..Default::default()
                 };
-                surface(&mat, &mut material, assets, base)?;
+                if let Some(mat) = surface_node {
+                    surface(&mat, &mut material, assets, base)?;
+                }
+                if radius > 0. {
+                    let vertices = self
+                        .rounded
+                        .entry(radius.to_bits())
+                        .or_insert_with(|| crate::rounded::vertices(radius));
+                    entry.meshes = frame.meshes.len()..frame.meshes.len() + 1;
+                    frame.meshes.push(lyoka_assets::Mesh {
+                        vertices: vertices.clone(),
+                        world,
+                        material,
+                    });
+                    continue;
+                }
                 frame.materials.insert(frame.objects.len(), material);
             }
             entry.objects = frame.objects.len()..frame.objects.len() + 1;

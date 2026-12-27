@@ -322,6 +322,16 @@ accepts unsigned 8-, 16- and 32-bit indices and validates the ranges before
 decoding. The limit of 12 million position and normal delta vectors per model
 applies after expansion.
 
+## Rounded boxes
+
+[Rounded.vk](examples/Rounded.vk) demonstrates rounded cubes on a tray.
+`Cube("Tile", cornerRadius: 0.15)` rounds all edges in local units before
+applying scale. At zero the cube keeps its original geometry. A radius of
+0.5 produces a sphere with six UV faces. Nonuniform scale stretches the
+curves. Rounded cubes of equal radius reuse the same vertex data during
+playback. Ray queries use the rendered triangles. Uniform rigid bodies use
+a rounded cuboid or ball, while stretched ones use a convex hull.
+
 ## Surface lighting
 
 [Surfaces.vk](examples/Surfaces.vk) compares satin, flat color and emission
@@ -395,7 +405,7 @@ The Rust API uses radians. The initial local transform is the identity.
 | Declaration | Additional properties |
 | --- | --- |
 | `lyoka.Entity` | `enabled`, `moveTo`, `rotateTo`, `scaleTo`, `spin`, `duration`, `delay`, `looping`, `autoreverses`, `smooth` |
-| `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" |
+| `lyoka.Cube` | Unit cube centered at the origin, optional `color` as "#RRGGBB" and `cornerRadius` from 0 to 0.5 |
 | `lyoka.Sphere` | Unit diameter, optional `color` as "#RRGGBB" |
 | `lyoka.Cylinder` | Closed Y cylinder, height and diameter 1. Rigid bodies require equal X and Z scales |
 | `lyoka.Cone` | Closed cone pointing up, height and base diameter 1. Rigid bodies require equal X and Z scales |

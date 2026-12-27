@@ -87,10 +87,11 @@
             },
         },
         Cube: {
-            doc: "A cube, one unit wide.",
+            doc: "A cube, one unit wide, with optional rounded edges.",
             unlabeled: { name: "text" },
             params: {
-                color: "#RRGGBB", parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
+                color: "#RRGGBB", cornerRadius: "0 to 0.5 before scaling",
+                parent: "text", position: "[x, y, z]", rotation: "[x, y, z]",
                 scale: "[x, y, z]",
             },
         },

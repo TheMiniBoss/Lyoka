@@ -121,6 +121,14 @@ fn parse(view: &ChildView) -> Result<Transform, String> {
             return Err(format!("{id}: missing {key}"));
         }
     }
+    if component.name == "Cube"
+        && view
+            .arg("cornerRadius")
+            .and_then(number)
+            .is_some_and(|r| r > 0.5)
+    {
+        return Err(format!("{id}: cornerRadius cannot exceed 0.5"));
+    }
     if matches!(component.name, "Model" | "ClipTrack")
         && let Some(end) = view.arg("trimEnd").and_then(number)
         && view.arg("trimStart").and_then(number).unwrap_or(0.) >= end

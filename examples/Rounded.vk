@@ -1,0 +1,17 @@
+use lyoka
+
+view Rounded {
+    Scene {
+        Camera("Eye", position: [0, 2, 6], rotation: [-18, 0, 0], fieldOfView: 34)
+        Environment("Sky", sky: "#19223A")
+        DirectionalLight("Key", rotation: [-42, -38, 0], intensity: 62000, shadows: true)
+        Cube("Tray", scale: [4, 0.18, 1.8], position: [0, -0.59, 0], cornerRadius: 0.1, color: "#CFDCDF") {
+            RigidBody("Base", dynamic: false)
+        }
+        Cube("Mint", position: [-0.8, 0, 0], cornerRadius: 0.2) {
+            Material("Enamel", color: "#29C4AF", metallic: 0.25, roughness: 0.2)
+            RigidBody("Left", dynamic: true)
+        }
+        Cube("Amber", position: [0.8, 0, 0], cornerRadius: 0.2, color: "#E68237")
+    }
+}
